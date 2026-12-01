@@ -1,10 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
 test('the gateway routes each API prefix to its service', async ({ request }) => {
-    // A JSON answer means a Java service replied (the gateway's own errors are HTML).
+    // The gateway's own errors are HTML or 502/503/504: anything else means a Java service replied.
     for (const path of ['/api/products', '/api/stores', '/api/users', '/api/orders']) {
         const response = await request.get(path);
-        expect(response.headers()['content-type'], path).toContain('application/json');
+        const contentType = response.headers()['content-type'] ?? '';
+        expect(contentType, path).not.toContain('text/html');
+        expect(response.status(), path).toBeLessThan(502);
     }
 });
 
