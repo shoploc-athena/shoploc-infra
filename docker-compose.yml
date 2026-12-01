@@ -42,6 +42,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       CITY: lille
       SPRING_PROFILES_ACTIVE: dev
+      IMAGES_DIR: /data/images
+    volumes:
+      - store-lille-images:/data/images   # article images survive container removal
     ports:
       - "8080:8080"
     depends_on:
@@ -105,3 +108,4 @@ services:
 
 volumes:
   db-data:
+  store-lille-images:

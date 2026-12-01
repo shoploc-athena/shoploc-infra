@@ -81,7 +81,7 @@ The `.env` file contains secrets and is ignored by Git. Never commit it.
 docker compose pull          # download the latest images
 docker compose up -d --wait  # start the platform and wait until it is healthy
 docker compose ps            # check the state of every container
-docker compose down          # stop it
+docker compose down          # stop it (the data and the images are kept)
 ```
 
 Once the platform is running:
@@ -120,6 +120,34 @@ A single PostgreSQL server hosts one database per service instance. Each instanc
 | `order_lille` | `order-service-lille` |
 
 `db/init-db.sh` creates them the first time the `db-data` volume is created. To apply a change to this script, delete the volume with `docker compose down -v` (this also deletes the data).
+
+## Article images
+
+The images uploaded by merchants are stored by `store-service-lille` in `/data/images`, on the named volume `store-lille-images`.
+
+| Command | Images |
+|---|---|
+| `docker compose restart store-service-lille` | kept |
+| `docker compose down` then `docker compose up -d` | kept |
+| `docker compose down -v` | **deleted** (the database too) |
+
+Backup of the volume (creates `store-lille-images.tar.gz` in the current folder):
+
+```bash
+VOLUME=$(docker volume ls -q | grep store-lille-images)
+docker run --rm -v "$VOLUME":/data -v "$(pwd)":/backup alpine \
+  tar czf /backup/store-lille-images.tar.gz -C /data .
+```
+
+Restore (replaces the files of the volume with the backup):
+
+```bash
+VOLUME=$(docker volume ls -q | grep store-lille-images)
+docker run --rm -v "$VOLUME":/data -v "$(pwd)":/backup alpine \
+  sh -c "rm -rf /data/* && tar xzf /backup/store-lille-images.tar.gz -C /data"
+```
+
+The files belong to the user `app` of the container. If you see permission errors in `docker compose logs store-service-lille`, remove the volume (`docker compose down -v`) and start again.
 
 ## End-to-end tests
 
