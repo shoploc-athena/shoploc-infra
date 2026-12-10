@@ -35,6 +35,8 @@ ShopLoc is a multi-city local commerce platform split into microservices, each l
 ```text
 shoploc-infra
 ├── docker-compose.yml    # Starts the database, the services and the front end (gateway)
+├── docker-compose.demo.yml  # Overlay that loads the demo data (accounts, stores, articles)
+├── doc/RUN.md            # How to run ShopLoc with the demo data, demo accounts
 ├── db/init-db.sh         # Creates one database and one user per service instance
 ├── e2e/                  # End-to-end tests (Playwright)
 ├── .env.example          # Template of the environment variables
@@ -92,6 +94,10 @@ Once the platform is running:
 | http://lille.shoploc.local:3000/api/products | Catalogue, through the gateway |
 | http://localhost:8080/actuator/health | Health of `store-service` (8081: user, 8082: order, 8083: notification) |
 | http://localhost:8080/swagger-ui.html | API documentation of `store-service` (Swagger) |
+
+To start with ready-to-use demo accounts, stores and articles, add the demo overlay:
+`docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait`. The accounts and the
+password are listed in [doc/RUN.md](doc/RUN.md).
 
 `http://localhost:3000` answers **404** on purpose: the gateway only serves known city hosts. Set `FRONTEND_PORT` in `.env` if port 3000 is already used on your machine.
 
@@ -184,6 +190,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability. The repository is moni
 | One database per service instance (Lille) | Done |
 | End-to-end tests in CI | Done |
 | Security scanning | Done |
+| Demo data (Lille complete, Paris minimal) | Done |
 | Paris instances | Planned |
 | Architecture diagrams | Planned |
 
