@@ -68,6 +68,7 @@ Variables to set in `.env`:
 | `JWT_SECRET` | `user-service`, `store-service` | Shared secret that signs and verifies the login tokens (JWT, HS256). At least 32 random bytes: generate it with `openssl rand -base64 48`. Changing it invalidates every token already issued. |
 | `ASSOCIATION_ADMIN_EMAIL` | `user-service` | Email of the first association account, created at startup if no association account exists. |
 | `ASSOCIATION_ADMIN_PASSWORD` | `user-service` | Password of that account (12 characters minimum). Never logged. |
+| `INTERNAL_API_KEY` | `order-service`, `store-service` | Shared key for the internal calls between the two services (stock reservation, header `X-Internal-Api-Key`). Generate it with `openssl rand -base64 48` (at least 32 characters). The gateway does not route `/internal`. Without it, `store-service` starts but answers 401 to every internal call, so no order can reserve stock. |
 
 `CITY` is set in `docker-compose.yml`, not in `.env`: each city instance has its own value (`lille` today). A Paris instance will use `CITY: paris`. A service rejects a token issued for another city.
 
