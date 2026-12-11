@@ -10,6 +10,11 @@ test('the frontend displays the catalogue from store-service', async ({ page }) 
 test('store-service returns the catalogue', async ({ request }) => {
     const response = await request.get('http://localhost:8080/api/products');
     expect(response.ok()).toBeTruthy();
-    const products = await response.json();
-    expect(products.length).toBeGreaterThan(0);
+
+    // Since GLOP-142, the API returns a Spring "Page":
+    // { content: [...articles], totalPages, totalElements, ... }
+    // The list of articles is in "content", not at the root.
+    const page = await response.json();
+    expect(Array.isArray(page.content)).toBeTruthy();
+    expect(page.content.length).toBeGreaterThan(0);
 });
