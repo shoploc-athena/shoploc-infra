@@ -1,0 +1,16 @@
+# Demo data (GLOP-109): starts the platform with the fictitious accounts, stores and articles of the city.
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait
+# The "demo" profile loads the data with Flyway, only for the CITY of each instance. Never use it in production.
+# Accounts, password and fixed ids: doc/RUN.md
+services:
+  user-service-lille:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+
+  store-service-lille:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo   # replaces "dev": the demo stores, not the legacy sample products
+
+  order-service-lille:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo   # no demo data yet: orders are created during the demo

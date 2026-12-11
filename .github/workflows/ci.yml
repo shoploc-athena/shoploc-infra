@@ -27,6 +27,9 @@ jobs:
       - name: Validate docker-compose file
         run: docker compose config --quiet
 
+      - name: Validate the demo overlay
+        run: docker compose -f docker-compose.yml -f docker-compose.demo.yml config --quiet
+
   e2e:
     needs: build
     runs-on: ubuntu-latest
