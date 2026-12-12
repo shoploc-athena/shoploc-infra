@@ -1,0 +1,3 @@
+# Shell scripts run inside Linux containers: always LF, even in a Windows checkout
+# (with CRLF, Postgres fails on db/init-db.sh with "/bin/bash^M: bad interpreter").
+*.sh text eol=lf
