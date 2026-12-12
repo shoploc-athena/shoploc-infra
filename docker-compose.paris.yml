@@ -1,0 +1,71 @@
+x-paris-java-service: &paris-java-service
+  platform: linux/amd64
+  restart: unless-stopped
+  mem_limit: 512m
+  healthcheck:
+    test: ["CMD", "curl", "-sf", "http://localhost:8080/actuator/health"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 40s
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    environment:
+      USER_PARIS_DB_PASSWORD: ${USER_PARIS_DB_PASSWORD:?USER_PARIS_DB_PASSWORD is required}
+      STORE_PARIS_DB_PASSWORD: ${STORE_PARIS_DB_PASSWORD:?STORE_PARIS_DB_PASSWORD is required}
+      ORDER_PARIS_DB_PASSWORD: ${ORDER_PARIS_DB_PASSWORD:?ORDER_PARIS_DB_PASSWORD is required}
+
+  store-service-paris:
+    <<: *paris-java-service
+    image: ghcr.io/shoploc-athena/store-service:develop
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/store_paris
+      DB_USER: store_paris
+      DB_PASSWORD: ${STORE_PARIS_DB_PASSWORD:?STORE_PARIS_DB_PASSWORD is required}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      CITY: paris
+      SPRING_PROFILES_ACTIVE: dev
+      IMAGES_DIR: /data/images
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY is required}
+    volumes:
+      - store-paris-images:/data/images
+    ports:
+      - "127.0.0.1:8084:8080"
+
+  user-service-paris:
+    <<: *paris-java-service
+    image: ghcr.io/shoploc-athena/user-service:develop
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/user_paris
+      DB_USER: user_paris
+      DB_PASSWORD: ${USER_PARIS_DB_PASSWORD:?USER_PARIS_DB_PASSWORD is required}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      CITY: paris
+      ASSOCIATION_ADMIN_EMAIL: ${ASSOCIATION_ADMIN_EMAIL:?ASSOCIATION_ADMIN_EMAIL is required}
+      ASSOCIATION_ADMIN_PASSWORD: ${ASSOCIATION_ADMIN_PASSWORD:?ASSOCIATION_ADMIN_PASSWORD is required}
+    ports:
+      - "127.0.0.1:8085:8080"
+
+  order-service-paris:
+    <<: *paris-java-service
+    image: ghcr.io/shoploc-athena/order-service:develop
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/order_paris
+      DB_USER: order_paris
+      DB_PASSWORD: ${ORDER_PARIS_DB_PASSWORD:?ORDER_PARIS_DB_PASSWORD is required}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      CITY: paris
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY is required}
+      STORE_SERVICE_URL: http://store-service-paris:8080
+    ports:
+      - "127.0.0.1:8086:8080"
+
+volumes:
+  store-paris-images:
