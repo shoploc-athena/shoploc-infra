@@ -28,6 +28,16 @@ jobs:
       - name: Validate docker-compose file
         run: docker compose config --quiet
 
+      - name: Validate the optional Paris overlay
+        env:
+          USER_PARIS_DB_PASSWORD: ci-only-password
+          STORE_PARIS_DB_PASSWORD: ci-only-password
+          ORDER_PARIS_DB_PASSWORD: ci-only-password
+        run: docker compose -f docker-compose.yml -f docker-compose.paris.yml config --quiet
+
+      - name: Test database initialization
+        run: bash tests/init-db.test.sh
+
   e2e:
     needs: build
     runs-on: ubuntu-latest
