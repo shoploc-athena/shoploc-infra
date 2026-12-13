@@ -81,6 +81,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       CITY: lille
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY is required}   # sent to store-service (X-Internal-Api-Key)
+      STORE_SERVICE_URL: http://store-service-lille:8080   # store-service of the same city, through the Docker network
     ports:
       - "8082:8080"
     depends_on:
