@@ -1,0 +1,168 @@
+# Run guide
+
+How to start, check, stop and reset ShopLoc on your machine. The variables are explained in the [README](../README.md#configuration). The architecture is in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## 1. What you need
+
+- Git
+- Docker Desktop, with at least 4 GB of memory allocated
+- Node.js (current LTS), only to run the end-to-end tests
+- `openssl`, to generate the secrets (included with Git for Windows and macOS)
+
+The service images are downloaded from GitHub Container Registry, so you do not need to clone the other repositories. The images are built for `linux/amd64`: on Apple Silicon Macs they run through emulation and start more slowly.
+
+## 2. Start the platform
+
+**1. Get this repository**
+
+```bash
+git clone https://github.com/shoploc-athena/shoploc-infra.git
+cd shoploc-infra
+```
+
+**2. Create your `.env` file**
+
+```bash
+cp -n .env.example .env
+```
+
+`-n` means "do not overwrite": if you already have a `.env`, it is kept.
+
+Open `.env` and replace every `change-me`. Generate the two secrets with:
+
+```bash
+openssl rand -base64 48
+```
+
+Use one result for `JWT_SECRET` and another one for `INTERNAL_API_KEY`. The password of `ASSOCIATION_ADMIN_PASSWORD` needs 12 characters minimum. The `.env` file contains secrets and is ignored by Git: never commit it, never paste it in a ticket or a message.
+
+**3. Add the city hosts**
+
+The gateway chooses the city from the host name. Add this line to your hosts file (as administrator):
+
+- macOS and Linux: `/etc/hosts`
+- Windows: `C:\Windows\System32\drivers\etc\hosts`
+
+```text
+127.0.0.1 lille.shoploc.local paris.shoploc.local
+```
+
+**4. Start**
+
+```bash
+docker compose pull
+docker compose up -d --wait
+```
+
+`--wait` makes the command wait until every container is healthy. The first start takes a few minutes: the databases are created, then each service applies its migrations.
+
+## 3. Check that it works
+
+```bash
+docker compose ps
+```
+
+Every service must be `healthy` (the front end has no health check and just needs to be `Up`).
+
+| What | URL |
+|---|---|
+| Web application (Lille) | http://lille.shoploc.local:3000 |
+| Catalogue through the gateway | http://lille.shoploc.local:3000/api/products |
+| Health of `store-service` | http://localhost:8080/actuator/health |
+| Health of `user-service` | http://localhost:8081/actuator/health |
+| Health of `order-service` | http://localhost:8082/actuator/health |
+| Health of `notification-analytics-service` | http://localhost:8083/actuator/health |
+| API documentation of `store-service` | http://localhost:8080/swagger-ui.html |
+| API documentation of `user-service` | http://localhost:8081/swagger-ui.html |
+
+`http://localhost:3000` answers **404** on purpose: the gateway only serves known city hosts (always use `lille.shoploc.local`).
+
+To run the automated checks (catalogue in a browser, routing of each API prefix, 404 for unknown hosts):
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium
+npm test
+```
+
+## 4. First use
+
+With the platform started as in section 2, the catalogue is empty. To fill it with ready-made accounts, stores and articles, use the demo data (section 5) instead of this scenario.
+
+1. Open http://lille.shoploc.local:3000 and log in with `ASSOCIATION_ADMIN_EMAIL` and `ASSOCIATION_ADMIN_PASSWORD` from your `.env`. This account is created by `user-service` at the first start.
+2. In another browser window, register as a merchant with the merchant sign-up form. The request stays pending.
+3. Back in the association account, open the merchant requests and accept it. The merchant can now log in, create their store and add articles.
+4. The public catalogue shows the published articles of active stores.
+
+## 5. Start with demo data
+
+For a presentation or a test, you can start with fictitious accounts, stores and articles instead of an empty platform:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait
+```
+
+`down -v` deletes the databases first, so no earlier data stays mixed with the demo data. The accounts, the demo password and the fixed ids are in [DEMO.md](DEMO.md). Never use the demo overlay in production.
+
+## 6. What does not work yet
+
+- **Orders**: `order-service` starts and has its database, but it has no API yet, so a customer cannot place an order from the application.
+- **Notifications**: `notification-analytics-service` starts but does nothing yet.
+- **Paris**: only the Lille instances are deployed. The Paris demo data exists in the services but no Paris instance is started by Compose.
+
+## 7. Everyday commands
+
+| Goal | Command |
+|---|---|
+| See the logs of a service | `docker compose logs -f store-service-lille` (`Ctrl+C` to leave) |
+| Restart a service | `docker compose restart store-service-lille` |
+| Stop the platform, keep the data | `docker compose down` |
+| Update to the latest images | `docker compose pull` then `docker compose up -d --wait` |
+| Reset everything | `docker compose down -v` |
+
+**`down -v` deletes the databases and the uploaded article images.** Use it only to start again from zero. It is also needed to apply a change to `db/init-db.sh`, which only runs when the database volume is created.
+
+When you started with the demo overlay, add `-f docker-compose.yml -f docker-compose.demo.yml` to these commands, so that Compose keeps the demo settings.
+
+## 8. Run the tests of a service
+
+In the repository of a Java service (`user-service`, `store-service`, `order-service`, `notification-analytics-service`):
+
+```bash
+./mvnw verify
+```
+
+On Windows, use `mvnw.cmd verify`. Docker must be running: the integration tests start their own temporary PostgreSQL with Testcontainers, so the platform does not need to be started.
+
+In `shoploc-frontend`:
+
+```bash
+npm ci
+npm run lint
+npm test
+npm run build
+```
+
+`npm run dev` starts the front end alone, for development.
+
+## 9. Problems and solutions
+
+| Problem | Likely cause | What to do |
+|---|---|---|
+| `JWT_SECRET is required` (or another variable) when starting | The variable is empty or missing in `.env` | Fill it in `.env`, then start again |
+| `http://localhost:3000` shows 404 | Normal: unknown host | Use `http://lille.shoploc.local:3000` |
+| `lille.shoploc.local` cannot be found | The hosts line is missing | Add it (section 2, step 3) |
+| Port already in use | Another program uses 3000, 8080, 8081, 8082 or 8083 | Stop it, or set `FRONTEND_PORT` in `.env` for the front end |
+| A service stays `unhealthy` or restarts | Configuration or database error | `docker compose logs <service>` and read the last error |
+| Services answer 401 on login or API calls after a change of `JWT_SECRET` | Tokens signed with the old secret are rejected | Log in again |
+| `store-service` answers 401 to internal calls | `INTERNAL_API_KEY` empty, or different between `store-service` and `order-service` | Use the same value for both |
+| Permission errors on article images in the `store-service` logs | The volume was created with other rights | `docker compose down -v`, then start again |
+| Very slow start on Apple Silicon | The images run through emulation | Wait, or allow more memory and CPUs to Docker Desktop |
+| Demo accounts do not exist, or the catalogue mixes demo and sample products | The platform was started without the demo overlay, or on an old database | Reset with the two commands of section 5 |
+| You overwrote `.env` | `cp` without `-n` | Recreate it; the values of a running container can be read with `docker inspect` (do not share them) |
+
+## 10. Add a city
+
+See [Gateway and cities](../README.md#gateway-and-cities) in the README. A new city needs its own service instances, three more databases in `db/init-db.sh`, and a new `server` block in the gateway configuration (`nginx.conf` in `shoploc-frontend`).
