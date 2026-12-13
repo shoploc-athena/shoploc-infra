@@ -1,6 +1,6 @@
 # ShopLoc architecture
 
-This document describes the architecture of ShopLoc as it is **today** on the `develop` branches. The reasons behind the choices (alternatives, trade-offs) are in the architecture file delivered in the GLOP course: [Dossier_Architecture_Technique_R2.pdf](Dossier_Architecture_Technique_R2.pdf) (in French, dated 18 October 2026; extract with the architecture and tool choices only, sections 1 and 2). Those sections play the role of the Architecture Decision Records, so they are not repeated here.
+This document describes the architecture of ShopLoc as it is **today** on the `develop` branches. The reasons behind the choices (alternatives, trade-offs) are in the architecture file delivered in the GLOP course: [Dossier_Architecture_Technique_R2.pdf](Dossier_Architecture_Technique_R2.pdf) (in French, dated 18 October 2026). The PDF is an **extract of that file: sections 1 and 2** (architecture and tool choices). The other sections (proof of the walking skeleton, use of AI, eco-design, team roles) are not about the architecture and are left out. Sections 1 and 2 play the role of the Architecture Decision Records, so they are not repeated here.
 
 Related documents: [COMMUNICATION.md](COMMUNICATION.md), [DATA.md](DATA.md), [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md), [RUN.md](RUN.md).
 
@@ -65,7 +65,7 @@ flowchart LR
 |---|---|---|---|
 | `user-service` | Accounts, JWT authentication, roles and permissions, merchant registration and its validation by the association, first association account | `user_<city>` database | Implemented: registration, login, merchant request list/detail/accept/reject |
 | `store-service` | Stores, articles (products and services), stock, article images, public catalogue, favourites | `store_<city>` database, image volume | Implemented: store profile, articles, stock, images, public catalogue, demo data, internal stock reservation API. Favourites: not yet |
-| `order-service` | Carts, click & collect orders, payment, pick-up, payouts | `order_<city>` database | **Database schema only** (Flyway V1, Testcontainers tests). No REST API yet |
+| `order-service` | Carts, click & collect orders, payment, pick-up, payouts | `order_<city>` database | **Database schema only** (Flyway V1, Testcontainers tests). No REST API, no security layer yet |
 | `notification-analytics-service` | Notifications and statistics | none yet | **Skeleton**: Spring Boot project with the health endpoint |
 | `shoploc-frontend` | React application (PWA) and nginx gateway | none | Implemented: login, merchant registration, association review screens and admin area, merchant store profile and articles, public catalogue |
 | `shoploc-infra` | Docker Compose, database initialisation, end-to-end tests, documentation | none | Implemented |
@@ -74,7 +74,9 @@ Not built: `partner-mock`, Stripe integration, Grafana.
 
 ## 3. Gateway and cities
 
-The nginx of the frontend container is the single entry point. It decides the city from the **host name** (for example `lille.shoploc.local`), replaces any `X-City` header sent by the client, and routes each prefix to a service:
+### Gateway
+
+The nginx of the frontend container is the entry point **for browsers**. It decides the city from the **host name** (for example `lille.shoploc.local`), replaces any `X-City` header sent by the client, and routes each prefix to a service:
 
 | Prefix | Service |
 |---|---|
@@ -83,15 +85,33 @@ The nginx of the frontend container is the single entry point. It decides the ci
 | `/api/orders` | `order-service` |
 | `/internal` | not routed: service-to-service calls only |
 
-An unknown host gets a 404 and never reaches a service. Each service also checks the `city` claim of the JWT, so a token from one city is refused by another.
+An unknown host gets a 404 and never reaches a service.
 
-Today only Lille is deployed in `docker-compose.yml`. Adding a city means adding a gateway block, the service instances and the databases (`db/init-db.sh`), without changing the code. Paris demo data exists in `store-service` but no Paris instance runs yet.
+**The gateway is not the only way in with the current Compose file.** For local development and debugging, `docker-compose.yml` also publishes the port of every service on the host: `8080` (`store-service`), `8081` (`user-service`), `8082` (`order-service`), `8083` (`notification-analytics-service`), next to `3000` for the frontend. A caller on the host can therefore reach a service without nginx, including the `/internal` routes of `store-service`, which are protected only by the `X-Internal-Api-Key` header. In a deployment, only the frontend port should be published (see the known limits).
+
+### Cities
+
+The course file (section 1.3) describes **one instance of each service** that selects the database dynamically from the city (a servlet filter before the controllers). The implemented version differs: it runs **one instance of each service per city**.
+
+- Each instance is configured for one city with `CITY` and its own `DB_URL` (for example `store-service-lille`, with `CITY=lille` and the database `store_lille`).
+- The gateway chooses the instance from the host name.
+- Each instance checks the `city` claim of the JWT against its own `CITY`, so a token of another city is refused.
+- The code base is the same for all cities and the PostgreSQL instance is shared (one database and one user per service and city).
+
+Trade-off of this choice:
+
+- **Simpler and more isolated**: no dynamic data source in the code, and an instance only holds the credentials of the database of its own city.
+- **More containers**: their number grows with the number of cities (each Java container is limited to 512 MB). This is the cost the course file wanted to avoid, which is why it preferred one instance with several databases.
+
+Moving to the dynamic selection of the course file would be a change in each service. It has not been done.
+
+Today only Lille is deployed in `docker-compose.yml`. Adding a city means adding a gateway block, the service instances and the databases (`db/init-db.sh`). Paris demo data exists in `store-service` but no Paris instance runs yet.
 
 ## 4. Communication in short
 
 - Synchronous REST/JSON between the browser and the services through the gateway.
-- JWT (HS256, secret shared by the services) issued by `user-service` and verified locally by each service, with no call back to `user-service`.
-- Service-to-service calls use a separate internal API protected by the `X-Internal-Api-Key` header, which the gateway does not expose. Only the receiving side (`store-service`) exists today.
+- JWT (HS256, secret shared by the services) issued by `user-service`. `user-service` and `store-service` verify it locally, without calling back `user-service`. `order-service` and `notification-analytics-service` do not verify tokens yet, because they are still a schema and a skeleton.
+- Service-to-service calls use a separate internal API protected by the `X-Internal-Api-Key` header, which the gateway does not route. Only the receiving side (`store-service`) exists today.
 - No asynchronous messaging: it was postponed on purpose (extra component to deploy and run).
 
 Details, contracts and resilience: [COMMUNICATION.md](COMMUNICATION.md).
@@ -102,7 +122,7 @@ Details, contracts and resilience: [COMMUNICATION.md](COMMUNICATION.md).
 |---|---|---|
 | Microservices by business domain | Monolith | 1.1 |
 | One database per service, one PostgreSQL instance | Shared database, one instance per service | 1.3 |
-| One stack per platform, city chosen by the gateway | One complete stack per city | 1.3 |
+| Multi-city: one database per service and city, one gateway | One complete stack per city | 1.3 (implemented with one service instance per city, see section 3) |
 | REST/JSON, nginx gateway, local JWT check | Messaging (RabbitMQ), checking tokens through `user-service` | 1.2 |
 | One repository per service, no shared Maven parent | Monorepo, multi-module build | 1.5, 2.1, 2.2 |
 | Docker Compose | Kubernetes | 2.5 |
@@ -113,6 +133,7 @@ Details, contracts and resilience: [COMMUNICATION.md](COMMUNICATION.md).
 The file was written on 18 October 2026. Since then:
 
 - `user-service` and most of `store-service` are implemented, `order-service` only has its schema, `notification-analytics-service` is a skeleton.
+- **Cities**: one instance of each service per city, instead of one instance selecting the database dynamically (see section 3).
 - Integration tests with a database use **Testcontainers** (a throwaway PostgreSQL), which the file had set aside. End-to-end tests run on the Compose stack with Playwright (the file said the choice was still to be confirmed).
 - `docker-compose.yml` now starts the database, `user-service`, `store-service`, `order-service`, `notification-analytics-service` and the frontend, from the images published on GHCR (the file describes `store-service` and the frontend only, built from neighbouring repositories).
 - The gateway routes `/api/users`, `/api/stores`, `/api/articles`, `/api/products` and `/api/orders`, and sets the city from the host name.
@@ -122,5 +143,8 @@ The file was written on 18 October 2026. Since then:
 ## 7. Known limits
 
 - A customer cannot place an order yet: the order API and the order → store stock reservation call are not implemented.
+- `order-service` and `notification-analytics-service` have no authentication yet.
+- The service ports are published by `docker-compose.yml`, so the gateway can be bypassed on a machine that runs the stack. Only the frontend port should be published outside local development.
 - No timeout or circuit breaker on service-to-service calls yet, because no service calls another one yet. `store-service` retries its own concurrent stock updates.
 - The JWT secret is shared by all services: a leak affects all of them. A key pair (asymmetric signature) would avoid it and is a possible evolution.
+- The number of containers grows with the number of cities (section 3).
