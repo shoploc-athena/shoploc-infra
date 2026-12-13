@@ -85,7 +85,7 @@ The nginx of the frontend container is the entry point **for browsers**. It deci
 | `/api/orders` | `order-service` |
 | `/internal` | not routed: service-to-service calls only |
 
-An unknown host gets a 404 and never reaches a service. No service reads the `X-City` header today: each instance checks the `city` claim of the JWT against its own `CITY` (see below).
+An unknown host gets a 404 and never reaches a service. No service reads the `X-City` header today: `user-service` and `store-service` check the `city` claim of the JWT against their own `CITY` (see below), and the other two services check nothing yet.
 
 **The gateway is not the only way in with the current Compose file.** For local development and debugging, `docker-compose.yml` also publishes the port of every service on the host: `8080` (`store-service`), `8081` (`user-service`), `8082` (`order-service`), `8083` (`notification-analytics-service`), next to `3000` for the frontend. A caller on the host can therefore reach a service without nginx, including the `/internal` routes of `store-service`, which are protected only by the `X-Internal-Api-Key` header. In a deployment, only the frontend port should be published (see the known limits).
 
