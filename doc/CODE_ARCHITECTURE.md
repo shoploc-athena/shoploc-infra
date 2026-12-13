@@ -12,7 +12,7 @@ How the code of each ShopLoc component is organised, as implemented on the `deve
 | `notification-analytics-service` | Java 21, Spring Boot | One application class | Skeleton |
 | `shoploc-frontend` | React, Redux Toolkit | Features (by business area) | Implemented |
 
-The services were written by different people, so two styles coexist (layers and features). Section 6 explains why we kept both and what it costs.
+The backend services were written by different people, so two styles coexist (layers and features). The team prefers layers: the new services will use them, and `store-service` is planned to be converted after the MVP (GLOP-180). Section 6 gives the reasons and the costs.
 
 ## 2. user-service: organisation by layers
 
@@ -96,7 +96,7 @@ Within a feature package, a controller calls a service and a service calls a rep
 
 Both contain only the Spring Boot application class and the configuration. `order-service` already has its database schema (see [DATA.md](DATA.md)) but no entity, service or controller. Nothing can be described beyond the target below, which is a proposal and not implemented code.
 
-**Proposed structure for `order-service`**: by features, like `store-service`, with packages `cart`, `checkout`, `order`, plus a `client` package holding the calls to `store-service`, `user-service` and `notification-analytics-service`, so the rest of the code does not depend on how those calls are made.
+**Proposed structure for `order-service`**: by layers, like `user-service`, with the packages `controller`, `service`, `repository`, `entity`, `dto`, `exception`, `config`, plus a `client` package holding the calls to `store-service`, `user-service` and `notification-analytics-service`, so the rest of the code does not depend on how those calls are made. `notification-analytics-service` follows the same layout.
 
 ## 5. shoploc-frontend: organisation by features
 
@@ -132,8 +132,8 @@ flowchart TD
 
 | Choice | Why | Cost |
 |---|---|---|
-| Layers in `user-service` | Simple to learn and to find a class by its role; fits a small service with few business concepts | Code of one business concept is spread over several packages; it grows badly as concepts are added |
-| Features in `store-service` and the frontend | Everything about one concept is together, so a change touches one package | Some classes (security, exceptions) are shared and sit outside the features |
+| Layers in `user-service` (and in the next backend services) | Simple to learn and to find a class by its role; fits small services with few business concepts; the team prefers it | Code of one business concept is spread over several packages; it grows badly as concepts are added |
+| Features in `store-service` and the frontend | Everything about one concept is together, so a change touches one package | Some classes (security, exceptions) are shared and sit outside the features; differs from the other services |
 | DTOs separate from entities in `user-service` | The API does not change when the tables change | More classes to write |
 | Business exceptions mapped in one `ApiExceptionHandler` per service | The same error format everywhere (see [COMMUNICATION.md](COMMUNICATION.md)) | The handler is duplicated in both services (no shared library) |
 | No shared library between services | Each service builds, tests and deploys alone | Duplicated code (JWT checks, error format) |
@@ -142,10 +142,8 @@ We did not use a hexagonal architecture (ports and adapters). The services are s
 
 ## 7. Known limits
 
-The first two points are tracked in GLOP-178.
-
-- **Circular dependencies between packages.** In `store-service`, `store` ↔ `security` and `store` ↔ `exception` depend on each other; in `user-service`, `security` → `config` → `service` → `security` forms a loop. The application works, but it makes the packages harder to separate. The usual fix is to move shared types (ownership check, exception base classes) to a neutral package.
-- **Two styles in the backend** (layers and features). Choosing one for all services would be cleaner.
-- **Legacy code in `store-service`**: the `Product` entity and `DataInitializer` come from an early version and overlap with `Article`.
-- **Duplicated code** between `user-service` and `store-service` (error handler, JWT validation).
-- **`order-service` and `notification-analytics-service` have no business code yet.**
+- **Circular dependencies between packages.** In `store-service`, `store` ↔ `security` and `store` ↔ `exception` depend on each other; in `user-service`, `security` → `config` → `service` → `security` forms a loop. The application works, but it makes the packages harder to separate. Tracked in GLOP-178.
+- **Legacy code in `store-service`**: the `Product` entity and `DataInitializer` come from an early version and overlap with `Article`. Tracked in GLOP-178.
+- **Two styles in the backend** (layers in `user-service`, features in `store-service`). The team prefers layers. Converting `store-service` is tracked in GLOP-180 and is not done before the MVP: moving about sixty files of a working service is risky and adds no feature.
+- **Duplicated code** between `user-service` and `store-service` (error handler, JWT validation). Not planned: a shared library would couple the build of the services. Accepted for now.
+- **`order-service` and `notification-analytics-service` have no business code yet.** Work in progress (order API, stock call).
