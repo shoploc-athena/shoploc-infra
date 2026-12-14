@@ -72,6 +72,28 @@ jobs:
         working-directory: e2e
         run: npm test
 
+      - name: Restart the platform with the demo data
+        run: |
+          docker compose down -v
+          docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait --wait-timeout 180
+
+      - name: Check the demo data
+        run: |
+          set -euo pipefail
+          base=http://lille.shoploc.local:3000
+          stores=$(curl -sf "$base/api/products?size=50" | jq -r '[.content[].storeName] | unique | join(",")')
+          echo "Stores in Lille: $stores"
+          for store in "Le Fournil des Flandres" "L'Épicerie Verte" "Librairie du Beffroi"; do
+            [[ ",$stores," == *",$store,"* ]] || { echo "Missing demo store: $store"; exit 1; }
+          done
+          [[ "$stores" != *"Torréfaction du Canal"* ]] || { echo "Paris data loaded in Lille"; exit 1; }
+          login() {
+            curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/users/auth/login" \
+              -H 'Content-Type: application/json' -d "{\"email\":\"$1\",\"password\":\"ShopLoc-Demo-2026\"}"
+          }
+          [ "$(login client.lille@shoploc.example)" = 200 ] || { echo "Lille demo customer cannot log in"; exit 1; }
+          [ "$(login client.paris@shoploc.example)" = 401 ] || { echo "Paris account exists in Lille"; exit 1; }
+
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs

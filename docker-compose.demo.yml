@@ -1,7 +1,7 @@
 # Demo data (GLOP-109): starts the platform with the fictitious accounts, stores and articles of the city.
 #   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait
 # The "demo" profile loads the data with Flyway, only for the CITY of each instance. Never use it in production.
-# Accounts, password and fixed ids: doc/RUN.md
+# Accounts, password and fixed ids: doc/DEMO.md
 services:
   user-service-lille:
     environment:

@@ -1,4 +1,4 @@
-# Running ShopLoc
+# Demo data
 
 ## Start with the demo data
 
@@ -7,18 +7,20 @@ stock. It is loaded by the Spring profile `demo` of `user-service` and `store-se
 `docker-compose.demo.yml` enables. The main `docker-compose.yml` never enables it.
 
 1. Configure `.env` and the hosts file as described in the [README](../README.md#configuration).
-2. Start the platform with the demo overlay:
+2. Start the platform with the demo overlay.
+
+> **Warning:** `down -v` deletes the volumes, so **all the data of your local platform** (accounts, stores,
+> orders, article images). Run it only before the first demo start, so that no data from a previous run
+> (for example the sample products of the `dev` profile) stays mixed with the demo data. The downloaded
+> images are kept.
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.demo.yml pull
-docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v   # first time only: empty database
+docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v   # first time only: deletes all local data
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait
 ```
 
 3. Open http://lille.shoploc.local:3000 and log in with one of the accounts below.
-
-The `down -v` deletes the database volume. Do it before the first demo start, so that no data from a
-previous run (for example the sample products of the `dev` profile) stays mixed with the demo data.
 
 ### Demo accounts
 
@@ -76,7 +78,9 @@ Pattern: `00000000-0000-4000-8000-<city><type><number>`, with city `1` = Lille a
 
 - **Each city only gets its own data.** An instance loads the files of its `CITY` only, and each file refuses
   to run in another city. The docker-compose runs the Lille instances only: the Paris data is loaded by an
-  instance started with `CITY=paris`, and the services' tests check it.
+  instance started with `CITY=paris`, and the services' tests check it. The CI of this repository starts
+  the demo and checks that Lille has its 3 stores, no Paris store, and that the Lille customer can log in
+  while the Paris customer cannot.
 - **No duplicates.** Restarting the platform never adds rows: each row has a fixed id and is inserted only
   if it does not exist yet.
 - **Changes made during a demo are kept** across restarts (orders, stock, edited articles). To get the

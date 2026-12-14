@@ -36,7 +36,7 @@ ShopLoc is a multi-city local commerce platform split into microservices, each l
 shoploc-infra
 ├── docker-compose.yml    # Starts the database, the services and the front end (gateway)
 ├── docker-compose.demo.yml  # Overlay that loads the demo data (accounts, stores, articles)
-├── doc/RUN.md            # How to run ShopLoc with the demo data, demo accounts
+├── doc/DEMO.md           # Demo data: how to start it, demo accounts, stores and ids
 ├── db/init-db.sh         # Creates one database and one user per service instance
 ├── e2e/                  # End-to-end tests (Playwright)
 ├── .env.example          # Template of the environment variables
@@ -100,7 +100,7 @@ Once the platform is running:
 
 To start with ready-to-use demo accounts, stores and articles, add the demo overlay:
 `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait`. The accounts and the
-password are listed in [doc/RUN.md](doc/RUN.md).
+password are listed in [doc/DEMO.md](doc/DEMO.md).
 
 `http://localhost:3000` answers **404** on purpose: the gateway only serves known city hosts. Set `FRONTEND_PORT` in `.env` if port 3000 is already used on your machine.
 
