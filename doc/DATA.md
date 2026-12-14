@@ -1,6 +1,6 @@
 # Data and persistence
 
-How ShopLoc stores its data, as implemented on the `develop` branches. The reasons behind the main choice (one database per service) are in section 1.3 of the course architecture file: [Dossier_Architecture_Technique_R2.pdf](Dossier_Architecture_Technique_R2.pdf) (extract: sections 1 and 2). See also [ARCHITECTURE.md](ARCHITECTURE.md).
+How ShopLoc stores its data, as implemented on the `develop` branches. The reasons behind the main choice (one database per service) are in section 1.3 of the course architecture file: [Dossier_Architecture_Technique_R2.pdf](Dossier_Architecture_Technique_R2.pdf) (in French). See also [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 1. Choices
 
@@ -163,9 +163,9 @@ erDiagram
 - `stock`: only for products. `available_quantity` and `reserved_quantity` are never negative (`CHECK`). Concurrent writes are detected with `version`.
 - `stock_reservation`: the quantity of an article reserved for an order (`RESERVED`, `CONSUMED`, `RELEASED`). `order_id` is the id of an order of `order-service` (no foreign key). `(order_id, article_id)` is unique, which makes replaying a reservation harmless (idempotence).
 - `article_image`: the metadata of an image (name, type, size). The file itself is in the `IMAGES_DIR` folder (a Docker volume), not in the database.
-- Migrations: `V1` creates the tables, `V2` switches timestamps to `TIMESTAMPTZ`, `V3` adds `article_image`, `V4` makes the owner unique.
+- Migrations: `V1` creates the tables, `V2` switches timestamps to `TIMESTAMPTZ`, `V3` adds `article_image`, `V4` makes the owner unique, `V5` drops the legacy `product` table.
 - **Demo data**: with the Spring profile `demo`, repeatable migrations (`db/demo/<city>/R__demo_<city>.sql`) load fictitious stores and articles. They use `ON CONFLICT DO NOTHING` and refuse to run in another city.
-- **Legacy**: the `product` table and the `Product` entity come from the walking skeleton. The public catalogue now reads articles, so the `product` table is no longer part of the model and should be removed in a later migration.
+- **Legacy table removed**: the `product` table and the `Product` entity came from the walking skeleton. The public catalogue reads articles, so migration `V5` drops the table (`DROP TABLE IF EXISTS product`) and the entity no longer exists.
 - Not implemented yet: favourites.
 
 ## 6. order-service (`order_<city>`)
@@ -249,6 +249,5 @@ No database yet. It is a skeleton. The notifications and indicators planned in t
 
 - No backup or restore procedure yet (the architecture file plans backups per database).
 - The `db-data` volume is the only copy of the data: `docker compose down -v` erases everything.
-- `product` (legacy) still exists in `store-service`.
 - Only Lille is created by `db/init-db.sh`.
 - Each city needs its own service instances, so the number of containers grows with the number of cities (see [ARCHITECTURE.md](ARCHITECTURE.md), section 3).
