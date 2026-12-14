@@ -1,6 +1,6 @@
 # Communication between services
 
-How the parts of ShopLoc talk to each other, as implemented on the `develop` branches. The reasons for the main choices (synchronous REST, no messaging, JWT checked locally) are in section 1.2 of the course architecture file: [Dossier_Architecture_Technique_R2.pdf](Dossier_Architecture_Technique_R2.pdf) (extract: sections 1 and 2). See also [ARCHITECTURE.md](ARCHITECTURE.md).
+How the parts of ShopLoc talk to each other, as implemented on the `develop` branches. The reasons for the main choices (synchronous REST, no messaging, JWT checked locally) are in section 1.2 of the course architecture file: [Dossier_Architecture_Technique_R2.pdf](Dossier_Architecture_Technique_R2.pdf) (in French). See also [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 1. Overview
 
