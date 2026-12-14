@@ -37,7 +37,6 @@ flowchart TD
     service --> exception
     repository --> entity
     service --> entity
-    security --> config
     config --> service
 ```
 
@@ -61,36 +60,38 @@ Base package: `com.shoploc.store`. Each package groups everything about one busi
 
 ```mermaid
 flowchart TD
-    store["store<br/>stores, articles, stock,<br/>reservations, opening hours"]
-    product["product<br/>public catalogue (+ legacy Product)"]
+    store["store<br/>stores, articles, stock,<br/>reservations, ownership check"]
+    product["product<br/>public catalogue, dev sample data"]
     image["image<br/>article images"]
-    security["security<br/>internal API key, ownership check"]
-    exception["exception<br/>errors and handler"]
+    security["security<br/>internal API key filter,<br/>problem+json handlers"]
+    exception["exception<br/>business exceptions"]
+    handler["handler<br/>exception handler"]
     config["config<br/>Spring and OpenAPI setup"]
 
     product --> store
     product --> image
     image --> store
-    image --> security
     image --> exception
     store --> security
     store --> exception
-    security --> store
-    security --> exception
-    exception --> store
+    handler --> store
+    handler --> exception
     config --> security
 ```
 
 | Package | Content |
 |---|---|
-| `store` | Stores (`Store`, `StoreController`, `StoreService`), articles (`Article…`), stock (`Stock…`), reservations (`StockReservation`, `OrderReservationService`, `InternalReservationController`), opening hours |
-| `product` | Public catalogue read model (`CatalogArticle`, `CatalogService`, `ProductController`). Also the legacy `Product` entity (see [DATA.md](DATA.md)) |
+| `store` | Stores (`Store`, `StoreController`, `StoreService`), articles (`Article…`), stock (`Stock…`), reservations (`StockReservation`, `OrderReservationService`, `InternalReservationController`), opening hours, and `StoreOwnershipChecker` (a merchant edits only their own store) |
+| `product` | Public catalogue read model (`CatalogArticle`, `CatalogService`, `ProductController`) and `DataInitializer`, the sample data of the `dev` profile |
 | `image` | Upload, processing (`ImageProcessor`), storage and download of article images |
-| `security` | `InternalApiKeyFilter` (internal API), `StoreOwnershipChecker` (a merchant edits only their own store), problem+json handlers for 401 and 403 |
-| `exception` | Business exceptions and `ApiExceptionHandler` |
+| `security` | `InternalApiKeyFilter` (internal API), problem+json handlers for 401 and 403 |
+| `exception` | Business exceptions (`StoreNotFoundException`, `ArticleNotFoundException`, `StockException`…) |
+| `handler` | `ApiExceptionHandler`: maps the exceptions to `application/problem+json` |
 | `config` | `SecurityConfig` (two security chains: public/user API and `/internal/**`), `OpenApiConfig`, properties, clock |
 
 Within a feature package, a controller calls a service and a service calls a repository, as in `user-service`.
+
+Dependencies go in one direction, with no cycle: `handler` → `store` and `exception`; `store` → `security` and `exception`; `image` → `store` and `exception`; `product` → `store` and `image`; `config` → `security`.
 
 ## 4. order-service and notification-analytics-service
 
@@ -142,8 +143,7 @@ We did not use a hexagonal architecture (ports and adapters). The services are s
 
 ## 7. Known limits
 
-- **Circular dependencies between packages.** In `store-service`, `store` ↔ `security` and `store` ↔ `exception` depend on each other; in `user-service`, `security` → `config` → `service` → `security` forms a loop. The application works, but it makes the packages harder to separate. Tracked in GLOP-178.
-- **Legacy code in `store-service`**: the `Product` entity and `DataInitializer` come from an early version and overlap with `Article`. Tracked in GLOP-178.
+- **Package dependencies** were cleaned in GLOP-178: no cycle between packages in `user-service` and `store-service`, and the unused `Product` entity, repository and table were removed.
 - **Two styles in the backend** (layers in `user-service`, features in `store-service`). The team prefers layers. Converting `store-service` is tracked in GLOP-180 and is not done before the MVP: moving about sixty files of a working service is risky and adds no feature.
 - **Duplicated code** between `user-service` and `store-service` (error handler, JWT validation). Not planned: a shared library would couple the build of the services. Accepted for now.
 - **`order-service` and `notification-analytics-service` have no business code yet.** Work in progress (order API, stock call).
