@@ -36,6 +36,8 @@ openssl rand -base64 48
 
 Use one result for `JWT_SECRET` and another one for `INTERNAL_API_KEY`. The password of `ASSOCIATION_ADMIN_PASSWORD` needs 12 characters minimum. The `.env` file contains secrets and is ignored by Git: never commit it, never paste it in a ticket or a message.
 
+> **Note:** `ASSOCIATION_ADMIN_EMAIL` and `ASSOCIATION_ADMIN_PASSWORD` are only used to create the association account the first time the platform starts on an empty database. If the account already exists, changing these values in `.env` does not change it: log in with the original values, or reset the local data (section 7).
+
 **3. Add the city hosts**
 
 The gateway chooses the city from the host name. Add this line to your hosts file (as administrator):
@@ -84,27 +86,33 @@ cd e2e
 npm ci
 npx playwright install chromium
 npm test
+cd ..
 ```
+
+The last line brings you back to the root of the repository, where the `docker compose` commands of the next sections must be run.
 
 ## 4. First use
 
-With the platform started as in section 2, the catalogue is empty. To fill it with ready-made accounts, stores and articles, use the demo data (section 5) instead of this scenario.
+With the platform started as in section 2, the catalogue only contains the two sample articles loaded by the `dev` profile (a baguette and a goat cheese). To fill it with ready-made accounts, stores and articles, use the demo data (section 5) instead of the scenario below.
 
 1. Open http://lille.shoploc.local:3000 and log in with `ASSOCIATION_ADMIN_EMAIL` and `ASSOCIATION_ADMIN_PASSWORD` from your `.env`. This account is created by `user-service` at the first start.
 2. In another browser window, register as a merchant with the merchant sign-up form. The request stays pending.
 3. Back in the association account, open the merchant requests and accept it. The merchant can now log in, create their store and add articles.
-4. The public catalogue shows the published articles of active stores.
+4. The public catalogue shows the published articles of active stores, together with the two sample articles.
 
 ## 5. Start with demo data
 
-For a presentation or a test, you can start with fictitious accounts, stores and articles instead of an empty platform:
+For a presentation or a test, you can start with fictitious accounts, stores and articles. The accounts, the demo password and the fixed ids are in [DEMO.md](DEMO.md). Never use the demo overlay in production.
+
+> **Warning:** `down -v` deletes the volumes of the platform, so **all your local data** (accounts, stores, orders and the uploaded article photos). The downloaded Docker images are kept. Run it only the first time you start the demo, so that no earlier data stays mixed with the demo data.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v
+docker compose -f docker-compose.yml -f docker-compose.demo.yml pull
+docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v   # first time only: deletes all local data
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait
 ```
 
-`down -v` deletes the databases first, so no earlier data stays mixed with the demo data. The accounts, the demo password and the fixed ids are in [DEMO.md](DEMO.md). Never use the demo overlay in production.
+The next times, run only the `up` command.
 
 ## 6. What does not work yet
 
@@ -120,11 +128,18 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait
 | Restart a service | `docker compose restart store-service-lille` |
 | Stop the platform, keep the data | `docker compose down` |
 | Update to the latest images | `docker compose pull` then `docker compose up -d --wait` |
-| Reset everything | `docker compose down -v` |
-
-**`down -v` deletes the databases and the uploaded article images.** Use it only to start again from zero. It is also needed to apply a change to `db/init-db.sh`, which only runs when the database volume is created.
 
 When you started with the demo overlay, add `-f docker-compose.yml -f docker-compose.demo.yml` to these commands, so that Compose keeps the demo settings.
+
+**Reset everything**
+
+> **Warning:** this deletes all your local data: the databases (accounts, stores, orders) and the uploaded article photos. The downloaded Docker images are kept. Use it only to start again from zero.
+
+```bash
+docker compose down -v
+```
+
+A reset is also needed to apply a change to `db/init-db.sh`, which only runs when the database volume is created.
 
 ## 8. Run the tests of a service
 
@@ -158,9 +173,10 @@ npm run build
 | A service stays `unhealthy` or restarts | Configuration or database error | `docker compose logs <service>` and read the last error |
 | Services answer 401 on login or API calls after a change of `JWT_SECRET` | Tokens signed with the old secret are rejected | Log in again |
 | `store-service` answers 401 to internal calls | `INTERNAL_API_KEY` empty, or different between `store-service` and `order-service` | Use the same value for both |
-| Permission errors on article images in the `store-service` logs | The volume was created with other rights | `docker compose down -v`, then start again |
+| Login with the association account fails after you changed `ASSOCIATION_ADMIN_*` in `.env` | The account was created at the first start and is not updated | Use the original values, or reset the local data (section 7: it deletes all your local data) |
+| Permission errors on article photos in the `store-service` logs | The volume was created with other rights | Reset the local data (section 7: it deletes all your local data), then start again |
 | Very slow start on Apple Silicon | The images run through emulation | Wait, or allow more memory and CPUs to Docker Desktop |
-| Demo accounts do not exist, or the catalogue mixes demo and sample products | The platform was started without the demo overlay, or on an old database | Reset with the two commands of section 5 |
+| Demo accounts do not exist, or the catalogue mixes demo and sample products | The platform was started without the demo overlay, or on an old database | Start the demo as described in section 5 (the first start deletes all your local data) |
 | You overwrote `.env` | `cp` without `-n` | Recreate it; the values of a running container can be read with `docker inspect` (do not share them) |
 
 ## 10. Add a city
