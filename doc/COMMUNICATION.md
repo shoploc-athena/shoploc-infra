@@ -1,0 +1,152 @@
+# Communication between services
+
+How the parts of ShopLoc talk to each other, as implemented on the `develop` branches. The reasons for the main choices (synchronous REST, no messaging, JWT checked locally) are in section 1.2 of the course architecture file: [Dossier_Architecture_Technique_R2.pdf](Dossier_Architecture_Technique_R2.pdf) (in French). See also [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## 1. Overview
+
+| Link | Style | State |
+|---|---|---|
+| Browser → gateway → services | Synchronous REST/JSON, JWT in the `Authorization` header | Implemented |
+| `order-service` → `store-service` (stock reservation) | Synchronous REST/JSON on an internal API, key in `X-Internal-Api-Key` | Receiving side implemented (`store-service`). The calling side is **not** implemented |
+| `order-service` → `user-service` (loyalty points) | Synchronous REST | Planned, not implemented |
+| `order-service` → `notification-analytics-service` (notifications) | Synchronous REST | Planned, not implemented |
+| Asynchronous events (message broker) | Not used | Postponed on purpose |
+
+```mermaid
+flowchart LR
+    Browser["Browser"]
+    GW["Gateway (nginx)"]
+    US["user-service"]
+    SS["store-service"]
+    OS["order-service"]
+    NS["notification-analytics-service"]
+    Browser -->|"REST + JWT"| GW
+    GW -->|"/api/users"| US
+    GW -->|"/api/stores, /api/articles, /api/products"| SS
+    GW -->|"/api/orders"| OS
+    OS -.->|"planned: /internal/stock-reservations<br/>X-Internal-Api-Key"| SS
+    OS -.->|"planned: loyalty points"| US
+    OS -.->|"planned: notifications"| NS
+    classDef planned stroke-dasharray: 5 5
+```
+
+Dashed arrows are designed but not implemented yet.
+
+## 2. Authentication and city
+
+### JWT
+
+`user-service` issues a token at `POST /api/users/auth/login`:
+
+- signed with **HS256** using a secret shared by the services (`JWT_SECRET`, at least 32 bytes, never committed);
+- claims: `sub` (user id), `city`, `role`, `permissions`, `iat`, `exp` (15 minutes by default);
+- `user-service` and `store-service` verify the signature and the expiry **locally**, with no call to another service, and refuse (`401`) a token that is missing, expired, modified or issued for another city.
+
+`order-service` and `notification-analytics-service` have no security layer yet, so they verify nothing today. This must be added before the order API exists.
+
+### City
+
+- The gateway chooses the service instance from the host name and sends an `X-City` header (it replaces any `X-City` sent by the client).
+- **No service reads `X-City` today.** Each instance knows its city through the `CITY` variable and refuses tokens whose `city` claim is different. The header is kept for later use.
+- Each city has its own service instances (see [ARCHITECTURE.md](ARCHITECTURE.md), section 3).
+
+## 3. Public APIs
+
+Each service describes its API with OpenAPI. When a service runs, its documentation is at `/swagger-ui/index.html` and `/v3/api-docs` (`user-service` and `store-service`). The gateway does not route these paths, so open them on the service port (`8081` for `user-service`, `8080` for `store-service`) in local development. `order-service` and `notification-analytics-service` have no API description yet.
+
+### user-service (`/api/users`)
+
+| Method and path | Access | Purpose |
+|---|---|---|
+| `POST /api/users/merchants` | public | Merchant registration (creates a pending request) |
+| `POST /api/users/auth/login` | public | Login, returns the JWT |
+| `GET /api/users/merchant-requests` | `VALIDATE_MERCHANTS` | List requests (filter by status, paginated) |
+| `GET /api/users/merchant-requests/{id}` | `VALIDATE_MERCHANTS` | Request detail |
+| `POST /api/users/merchant-requests/{id}/accept` | `VALIDATE_MERCHANTS` | Accept: the merchant account becomes active |
+| `POST /api/users/merchant-requests/{id}/reject` | `VALIDATE_MERCHANTS` | Refuse, with a reason |
+
+### store-service (`/api/stores`, `/api/articles`, `/api/products`)
+
+| Method and path | Access | Purpose |
+|---|---|---|
+| `GET /api/products` | public | Paginated catalogue of published articles of active stores |
+| `GET /api/stores/{id}` | public | Public page of a store |
+| `GET /api/articles/{articleId}/images/{imageId}` | public | Download an article image |
+| `POST /api/stores`, `GET /api/stores/mine`, `PUT /api/stores/{id}` | merchant (owner) | Create, read and update the store profile |
+| `POST`, `PUT`, `GET /api/stores/{storeId}/articles…` | merchant (owner) | Manage articles |
+| `GET`, `PUT /api/stores/{storeId}/articles/{articleId}/stock` | read: public, write: owner | Read and set the stock |
+| `POST`, `DELETE …/articles/{articleId}/images…` | merchant (owner) | Upload and delete images |
+
+The full list, with request and response fields, is in the README of each service and in its OpenAPI document.
+
+### order-service (`/api/orders`)
+
+The gateway routes the prefix, but the service has **no controller yet**.
+
+## 4. Errors
+
+`user-service` and `store-service` answer errors with the standard `application/problem+json` format and an extra `code` field that clients can test:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "Not enough stock for 1 article(s): nothing was reserved",
+  "instance": "/internal/stock-reservations",
+  "code": "INSUFFICIENT_STOCK"
+}
+```
+
+| Status | Meaning | Examples of `code` |
+|---|---|---|
+| `400` | Invalid request | `VALIDATION_ERROR` (with the list of fields), `INVALID_BODY` |
+| `401` | No valid token or key | `UNAUTHORIZED` |
+| `403` | Not allowed | `FORBIDDEN`, `ACCOUNT_PENDING`, `ACCOUNT_DISABLED` |
+| `404` | Not found | `STORE_NOT_FOUND`, `ARTICLE_NOT_FOUND`, `MERCHANT_REQUEST_NOT_FOUND` |
+| `409` | Conflict with the current state | `EMAIL_ALREADY_EXISTS`, `STALE_STORE_VERSION`, `STALE_ARTICLE_VERSION`, `INSUFFICIENT_STOCK`, `CONCURRENT_UPDATE` |
+| `413`, `415` | Image too large, wrong type | `IMAGE_TOO_LARGE`, `UNSUPPORTED_IMAGE_TYPE` |
+
+## 5. Internal API: stock reservation
+
+The only service-to-service contract implemented today. It lets `order-service` reserve the stock of an order in `store-service`.
+
+**Protection.** Routes under `/internal/**` accept only the `X-Internal-Api-Key` header, never a user token. The key (`INTERNAL_API_KEY`, at least 32 bytes) is shared by `order-service` and `store-service`; the service refuses to start if the key is set but too short, and answers `401` to every internal call if no key is set. The key is compared through a hash, so the comparison time does not depend on the key sent. The gateway does not route `/internal`. With the current Compose file the service ports are also published on the host (see [ARCHITECTURE.md](ARCHITECTURE.md), section 3), so the key is the only protection against a caller on the same machine.
+
+| Call | Purpose | Success | Main errors |
+|---|---|---|---|
+| `POST /internal/stock-reservations` with `{orderId, lines: [{articleId, quantity}]}` | Reserve every line of an order, all or nothing | `201` (created) or `200` (same call replayed: existing reservations, stock unchanged) | `400` invalid lines or duplicate article, `404` unknown article, `409` `INSUFFICIENT_STOCK` (the body lists the articles with the quantity requested and available), `NOT_A_PRODUCT`, `RESERVATION_MISMATCH`, `STALE_STOCK_VERSION` |
+| `POST /internal/stock-reservations/{orderId}/release` | Cancel the order: the quantities go back on sale | `200` (also when already released) | `404` `RESERVATION_NOT_FOUND`, `409` `INVALID_RESERVATION_STATE` (already picked up) |
+
+Rules that make the calls safe to repeat or run at the same time:
+
+- **Idempotence.** The `orderId` is generated by `order-service` before the call. Replaying the same `orderId` with the same lines returns the existing reservations and changes nothing. A reservation is unique per `(order, article)`.
+- **All or nothing.** If one line cannot be reserved, nothing is reserved.
+- **No deadlock.** The lines are processed in the order of the article ids, so two orders that share articles do not block each other.
+- **Concurrent writes.** The stock has a `version`. When another transaction changes the same stock, the transaction is started again (see section 6).
+
+`store-service` also keeps three older routes under `/api/stores/{storeId}/articles/{articleId}/stock/reservations`, reserved to a token with the role `ORDER_SERVICE`. No token with this role is issued, so they cannot be used; the internal API above is the one `order-service` is meant to call.
+
+## 6. Resilience
+
+| Mechanism | State | Details |
+|---|---|---|
+| **Idempotence** | Implemented | Stock reservation and release can be replayed safely (section 5). Checkout in `order-service` is planned to use an idempotency key (database schema is ready) |
+| **Retry** | Implemented, inside `store-service` | On a concurrent stock update, the transaction restarts from a fresh read, up to 5 attempts, with a short pause growing with each attempt (10 ms × attempt number). Not a network retry |
+| **Compensation (saga)** | Designed | The course file plans an order in steps (reserve the stock, pay, confirm) with the cancellation of the previous step on failure. `release` is the compensation of the reservation. The order flow itself is not implemented |
+| **Eventual consistency** | Designed | If adding loyalty points fails, the order stays valid and the operation is replayed later. Not implemented |
+| **Health checks** | Implemented | Spring Actuator `/actuator/health` on every service; Compose waits for the databases and the services to be healthy before starting the gateway |
+| **Timeout** | **Not implemented** | No HTTP client exists yet between services, so there is nothing to time out. The call from `order-service` must set a connection and a read timeout when it is written |
+| **Circuit breaker** | **Not implemented** | Same reason. It was not judged necessary for the first calls; to be reconsidered when `order-service` calls `store-service`, `user-service` and `notification-analytics-service` |
+| **Asynchronous messaging** | Not used | A broker (RabbitMQ) adds a component to deploy and supervise. The course file postpones it until notifications need it |
+
+The browser client (`shoploc-frontend`) attaches the token to `/api` calls, disables cookies and caching, and on a `401` clears the session and goes back to the login page. It has no timeout or retry.
+
+## 7. Known limits
+
+- The order flow (checkout, reservation, payment, points, notifications) is not implemented: `order-service` has a schema but no API and no client for other services.
+- No timeout, circuit breaker or network retry between services yet.
+- `order-service` and `notification-analytics-service` verify no token.
+- The internal key is a shared secret: whoever has it can reserve and release stock. Rotating it means restarting both services.
+- The `X-City` header is sent by the gateway but not used by the services.
+- The service ports are published by Compose, so the gateway can be bypassed locally.
