@@ -19,7 +19,7 @@
 
 ## About
 
-ShopLoc is a multi-city local commerce platform split into microservices, each living in its own repository. This repository starts the whole platform locally from the images published by each repository's pipeline, and holds the documentation shared by all services: [ARCHITECTURE.md](doc/ARCHITECTURE.md), [CODE_ARCHITECTURE.md](doc/CODE_ARCHITECTURE.md), [DATA.md](doc/DATA.md), [COMMUNICATION.md](doc/COMMUNICATION.md), [RUN.md](doc/RUN.md) and [DEMO.md](doc/DEMO.md). The reasons behind the choices are in the course architecture file, [Dossier_Architecture_Technique_R2.pdf](doc/Dossier_Architecture_Technique_R2.pdf).
+ShopLoc is a multi-city local commerce platform split into microservices, each living in its own repository. This repository starts the whole platform locally from the images published by each repository's pipeline, and holds the documentation shared by all services: [ARCHITECTURE.md](doc/ARCHITECTURE.md), [ADR.md](doc/ADR.md), [CODE_ARCHITECTURE.md](doc/CODE_ARCHITECTURE.md), [DATA.md](doc/DATA.md), [COMMUNICATION.md](doc/COMMUNICATION.md), [RUN.md](doc/RUN.md) and [DEMO.md](doc/DEMO.md). The reasons behind the choices are in the course architecture file, [Dossier_Architecture_Technique_R2.pdf](doc/Dossier_Architecture_Technique_R2.pdf).
 
 | Repository | Purpose |
 |---|---|
@@ -36,7 +36,7 @@ ShopLoc is a multi-city local commerce platform split into microservices, each l
 shoploc-infra
 ├── docker-compose.yml    # Starts the database, the services and the front end (gateway)
 ├── docker-compose.demo.yml  # Overlay that loads the demo data (accounts, stores, articles)
-├── doc/                  # Architecture, code, data, communication, run guide, demo data, course file
+├── doc/                  # Architecture, decisions (ADR), code, data, communication, run guide, demo data, course file
 ├── db/init-db.sh         # Creates one database and one user per service instance
 ├── e2e/                  # End-to-end tests (Playwright)
 ├── .env.example          # Template of the environment variables

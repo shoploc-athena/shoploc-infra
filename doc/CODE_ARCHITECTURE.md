@@ -141,7 +141,7 @@ flowchart TD
 | Business exceptions mapped in one `ApiExceptionHandler` per service | The same error format everywhere (see [COMMUNICATION.md](COMMUNICATION.md)) | The handler is duplicated in both services (no shared library) |
 | No shared library between services | Each service builds, tests and deploys alone | Duplicated code (JWT checks, error format) |
 
-We did not use a hexagonal architecture (ports and adapters). The services are small, and the extra interfaces would have cost more time than they bring. Business rules sit in the `service` classes and use Spring Data repositories directly.
+We did not use a hexagonal architecture (ports and adapters). The services are small, and the extra interfaces would have cost more time than they bring. It was considered for `order-service` in a first version of GLOP-98, then set aside on 14 December 2026 to stay consistent with the course file, which does not describe it, and with the other services (GLOP-171). Business rules sit in the `service` classes and use Spring Data repositories directly. The decision is recorded in [ADR.md](ADR.md) (ADR-10).
 
 ## 7. Known limits
 

@@ -1,8 +1,8 @@
 # ShopLoc architecture
 
-This document describes the architecture of ShopLoc as it is **today** on the `develop` branches. The reasons behind the choices (alternatives, trade-offs) are in the architecture file delivered in the GLOP course: [Dossier_Architecture_Technique_R2.pdf](Dossier_Architecture_Technique_R2.pdf) (in French, dated 18 October 2026). Its sections 1 and 2 (architecture and tool choices) play the role of the Architecture Decision Records, so they are not repeated here.
+This document describes the architecture of ShopLoc as it is **today** on the `develop` branches. The reasons behind the choices (alternatives, trade-offs) are in the architecture file delivered in the GLOP course: [Dossier_Architecture_Technique_R2.pdf](Dossier_Architecture_Technique_R2.pdf) (in French, dated 18 October 2026). Its sections 1 and 2 (architecture and tool choices) are not repeated here. The decisions, with their alternatives and limits, are recorded in [ADR.md](ADR.md), which refers to the course file when it already covers a decision.
 
-Related documents: [COMMUNICATION.md](COMMUNICATION.md), [DATA.md](DATA.md), [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md), [RUN.md](RUN.md).
+Related documents: [ADR.md](ADR.md), [COMMUNICATION.md](COMMUNICATION.md), [DATA.md](DATA.md), [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md), [RUN.md](RUN.md).
 
 ## 1. Context
 
@@ -118,15 +118,21 @@ Details, contracts and resilience: [COMMUNICATION.md](COMMUNICATION.md), with tw
 
 ## 5. Decisions and where to find the reasons
 
-| Decision | Alternatives considered | Reasons in the course file |
-|---|---|---|
-| Microservices by business domain | Monolith | 1.1 |
-| One database per service, one PostgreSQL instance | Shared database, one instance per service | 1.3 |
-| Multi-city: one database per service and city, one gateway | One complete stack per city | 1.3 (implemented with one service instance per city, see section 3) |
-| REST/JSON, nginx gateway, local JWT check | Messaging (RabbitMQ), checking tokens through `user-service` | 1.2 |
-| One repository per service, no shared Maven parent | Monorepo, multi-module build | 1.5, 2.1, 2.2 |
-| Docker Compose | Kubernetes | 2.5 |
-| GitHub, GitHub Actions, GHCR | GitLab, Jenkins, Docker Hub | 2.1, 2.4, 2.3 |
+[ADR.md](ADR.md) is the reference for the decisions; this table only summarises it.
+
+| Decision | Alternatives considered | Reasons in the course file | Entry |
+|---|---|---|---|
+| Microservices by business domain | Monolith | 1.1 | ADR-01 |
+| One database per service, one PostgreSQL instance | Shared database, one instance per service | 1.3 | ADR-02 |
+| Multi-city: one database per service and city, one gateway | One complete stack per city, one database for all cities | 1.3 (implemented with one service instance per city, see section 3) | ADR-06 |
+| REST/JSON, nginx gateway, local JWT check | Messaging (RabbitMQ), checking tokens through `user-service` | 1.2 | ADR-07, ADR-08 |
+| Internal API with a shared key between services | Routes reserved to a token with the role `ORDER_SERVICE` | Not in the course file | ADR-09 |
+| Layered architecture for all services | Features, hexagonal architecture (considered for `order-service`) | Not in the course file | ADR-10 |
+| One repository per service, no shared Maven parent | Monorepo, multi-module build | 1.5, 2.1, 2.2 | ADR-03 |
+| Docker Compose | Kubernetes | 2.5 | ADR-04 |
+| GitHub, GitHub Actions, GHCR | GitLab, Jenkins, Docker Hub | 2.1, 2.4, 2.3 | ADR-05 |
+
+The other entries of [ADR.md](ADR.md) cover no e-mail in the MVP (ADR-11), the local itinerary (ADR-12), Testcontainers (ADR-13), optimistic locking (ADR-14) and the timeout and compensation of the order → store call (ADR-15).
 
 ### Techniques considered and not used
 
