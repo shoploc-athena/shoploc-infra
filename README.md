@@ -19,7 +19,7 @@
 
 ## About
 
-ShopLoc is a multi-city local commerce platform split into microservices, each living in its own repository. This repository starts the whole platform locally from the images published by each repository's pipeline, and holds the documentation shared by all services.
+ShopLoc is a multi-city local commerce platform split into microservices, each living in its own repository. This repository starts the whole platform locally from the images published by each repository's pipeline, and holds the documentation shared by all services: [ARCHITECTURE.md](doc/ARCHITECTURE.md), [ADR.md](doc/ADR.md), [CODE_ARCHITECTURE.md](doc/CODE_ARCHITECTURE.md), [DATA.md](doc/DATA.md), [COMMUNICATION.md](doc/COMMUNICATION.md), [RUN.md](doc/RUN.md) and [DEMO.md](doc/DEMO.md). The reasons behind the choices are in the course architecture file, [Dossier_Architecture_Technique_R2.pdf](doc/Dossier_Architecture_Technique_R2.pdf).
 
 | Repository | Purpose |
 |---|---|
@@ -36,13 +36,12 @@ ShopLoc is a multi-city local commerce platform split into microservices, each l
 shoploc-infra
 ├── docker-compose.yml    # Starts the database, the services and the front end (gateway)
 ├── docker-compose.demo.yml  # Overlay that loads the demo data (accounts, stores, articles)
-├── doc/DEMO.md           # Demo data: how to start it, demo accounts, stores and ids
+├── doc/                  # Architecture, decisions (ADR), code, data, communication, run guide, demo data, course file
 ├── db/init-db.sh         # Creates one database and one user per service instance
 ├── e2e/                  # End-to-end tests (Playwright)
 ├── .env.example          # Template of the environment variables
 ├── CONTRIBUTING.md
 ├── SECURITY.md
-├── docs/                 # Diagrams and shared documentation (planned)
 └── README.md
 ```
 
@@ -111,7 +110,7 @@ The front end container runs nginx, which is the single entry point. Each city h
 | Path | Service (Lille instance) |
 |---|---|
 | `/api/users` | `user-service-lille` |
-| `/api/stores`, `/api/products` | `store-service-lille` |
+| `/api/stores`, `/api/articles`, `/api/products` | `store-service-lille` |
 | `/api/orders` | `order-service-lille` |
 
 - The city is deduced from the host name (`lille.shoploc.local`) and sent to the services in the `X-City` header. An `X-City` header sent by the browser is overwritten, so it is never forwarded.
@@ -195,7 +194,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability. The repository is moni
 | Security scanning | Done |
 | Demo data (Lille complete, Paris minimal) | Done |
 | Paris instances | Planned |
-| Architecture diagrams | Planned |
+| Architecture diagrams | Done ([doc/](doc/ARCHITECTURE.md)) |
 
 ## Team
 

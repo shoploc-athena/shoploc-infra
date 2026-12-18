@@ -1,8 +1,8 @@
 # ShopLoc architecture
 
-This document describes the architecture of ShopLoc as it is **today** on the `develop` branches. The reasons behind the choices (alternatives, trade-offs) are in the architecture file delivered in the GLOP course: [Dossier_Architecture_Technique_R2.pdf](Dossier_Architecture_Technique_R2.pdf) (in French, dated 18 October 2026). Its sections 1 and 2 (architecture and tool choices) play the role of the Architecture Decision Records, so they are not repeated here.
+This document describes the architecture of ShopLoc as it is **today** on the `develop` branches. The reasons behind the choices (alternatives, trade-offs) are in the architecture file delivered in the GLOP course: [Dossier_Architecture_Technique_R2.pdf](Dossier_Architecture_Technique_R2.pdf) (in French, dated 18 October 2026). Its sections 1 and 2 (architecture and tool choices) are not repeated here. The decisions, with their alternatives and limits, are recorded in [ADR.md](ADR.md), which refers to the course file when it already covers a decision.
 
-Related documents: [COMMUNICATION.md](COMMUNICATION.md), [DATA.md](DATA.md), [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md), [RUN.md](RUN.md).
+Related documents: [ADR.md](ADR.md), [COMMUNICATION.md](COMMUNICATION.md), [DATA.md](DATA.md), [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md), [RUN.md](RUN.md).
 
 ## 1. Context
 
@@ -65,7 +65,7 @@ flowchart LR
 |---|---|---|---|
 | `user-service` | Accounts, JWT authentication, roles and permissions, merchant registration and its validation by the association, first association account | `user_<city>` database | Implemented: registration, login, merchant request list/detail/accept/reject |
 | `store-service` | Stores, articles (products and services), stock, article images, public catalogue, favourites | `store_<city>` database, image volume | Implemented: store profile, articles, stock, images, public catalogue, demo data, internal stock reservation API. Favourites: not yet |
-| `order-service` | Carts, click & collect orders, payment, pick-up, payouts | `order_<city>` database | **Database schema only** (Flyway V1, Testcontainers tests). No REST API, no security layer yet |
+| `order-service` | Carts, click & collect orders, payment, pick-up, payouts | `order_<city>` database | Implemented: cart, creation of one order per store with the stock reserved in `store-service`, JWT check. Only payment at the store (`ON_SITE`) is accepted. Online payment, preparation, pick-up and payouts: not yet |
 | `notification-analytics-service` | Notifications and statistics | none yet | **Skeleton**: Spring Boot project with the health endpoint |
 | `shoploc-frontend` | React application (PWA) and nginx gateway | none | Implemented: login, merchant registration, association review screens and admin area, merchant store profile and articles, public catalogue |
 | `shoploc-infra` | Docker Compose, database initialisation, end-to-end tests, documentation | none | Implemented |
@@ -95,7 +95,7 @@ The course file (section 1.3) describes **one instance of each service** that se
 
 - Each instance is configured for one city with `CITY` and its own `DB_URL` (for example `store-service-lille`, with `CITY=lille` and the database `store_lille`).
 - The gateway chooses the instance from the host name.
-- `user-service` and `store-service` check the `city` claim of the JWT against their own `CITY`, so a token of another city is refused. `order-service` and `notification-analytics-service` have no security layer yet and verify no token (see section 4).
+- `user-service`, `store-service` and `order-service` check the `city` claim of the JWT against their own `CITY`, so a token of another city is refused. `notification-analytics-service` has no security layer yet and verifies no token (see section 4).
 - The code base is the same for all cities and the PostgreSQL instance is shared (one database and one user per service and city).
 
 Trade-off of this choice:
@@ -110,23 +110,29 @@ Today only Lille is deployed in `docker-compose.yml`. Adding a city means adding
 ## 4. Communication in short
 
 - Synchronous REST/JSON between the browser and the services through the gateway.
-- JWT (HS256, secret shared by the services) issued by `user-service`. `user-service` and `store-service` verify it locally, without calling back `user-service`. `order-service` and `notification-analytics-service` do not verify tokens yet, because they are still a schema and a skeleton.
-- Service-to-service calls use a separate internal API protected by the `X-Internal-Api-Key` header, which the gateway does not route. Only the receiving side (`store-service`) exists today.
+- JWT (HS256, secret shared by the services) issued by `user-service`. `user-service`, `store-service` and `order-service` verify it locally, without calling back `user-service`. `notification-analytics-service` does not verify tokens yet, because it is still a skeleton.
+- Service-to-service calls use a separate internal API protected by the `X-Internal-Api-Key` header, which the gateway does not route. Today the only such call is `order-service` → `store-service` (stock reservation and release).
 - No asynchronous messaging: it was postponed on purpose (extra component to deploy and run).
 
-Details, contracts and resilience: [COMMUNICATION.md](COMMUNICATION.md).
+Details, contracts and resilience: [COMMUNICATION.md](COMMUNICATION.md), with two sequence diagrams: login and local check of the token (section 2), checkout with the stock reservation (section 5).
 
 ## 5. Decisions and where to find the reasons
 
-| Decision | Alternatives considered | Reasons in the course file |
-|---|---|---|
-| Microservices by business domain | Monolith | 1.1 |
-| One database per service, one PostgreSQL instance | Shared database, one instance per service | 1.3 |
-| Multi-city: one database per service and city, one gateway | One complete stack per city | 1.3 (implemented with one service instance per city, see section 3) |
-| REST/JSON, nginx gateway, local JWT check | Messaging (RabbitMQ), checking tokens through `user-service` | 1.2 |
-| One repository per service, no shared Maven parent | Monorepo, multi-module build | 1.5, 2.1, 2.2 |
-| Docker Compose | Kubernetes | 2.5 |
-| GitHub, GitHub Actions, GHCR | GitLab, Jenkins, Docker Hub | 2.1, 2.4, 2.3 |
+[ADR.md](ADR.md) is the reference for the decisions; this table only summarises it.
+
+| Decision | Alternatives considered | Reasons in the course file | Entry |
+|---|---|---|---|
+| Microservices by business domain | Monolith | 1.1 | ADR-01 |
+| One database per service, one PostgreSQL instance | Shared database, one instance per service | 1.3 | ADR-02 |
+| Multi-city: one database per service and city, one gateway | One complete stack per city, one database for all cities | 1.3 (implemented with one service instance per city, see section 3) | ADR-06 |
+| REST/JSON, nginx gateway, local JWT check | Messaging (RabbitMQ), checking tokens through `user-service` | 1.2 | ADR-07, ADR-08 |
+| Internal API with a shared key between services | Routes reserved to a token with the role `ORDER_SERVICE` | Not in the course file | ADR-09 |
+| Layered architecture for all services | Features, hexagonal architecture (considered for `order-service`) | Not in the course file | ADR-10 |
+| One repository per service, no shared Maven parent | Monorepo, multi-module build | 1.5, 2.1, 2.2 | ADR-03 |
+| Docker Compose | Kubernetes | 2.5 | ADR-04 |
+| GitHub, GitHub Actions, GHCR | GitLab, Jenkins, Docker Hub | 2.1, 2.4, 2.3 | ADR-05 |
+
+The other entries of [ADR.md](ADR.md) cover no e-mail in the MVP (ADR-11), the local itinerary (ADR-12), Testcontainers (ADR-13), optimistic locking (ADR-14) and the timeout and compensation of the order → store call (ADR-15).
 
 ### Techniques considered and not used
 
@@ -141,7 +147,7 @@ Details, contracts and resilience: [COMMUNICATION.md](COMMUNICATION.md).
 
 The file was written on 18 October 2026. Since then:
 
-- `user-service` and most of `store-service` are implemented, `order-service` only has its schema, `notification-analytics-service` is a skeleton.
+- `user-service`, most of `store-service` and the cart and checkout of `order-service` are implemented, `notification-analytics-service` is a skeleton.
 - **Cities**: one instance of each service per city, instead of one instance selecting the database dynamically (see section 3).
 - Integration tests with a database use **Testcontainers** (a throwaway PostgreSQL), which the file had set aside. End-to-end tests run on the Compose stack with Playwright (the file said the choice was still to be confirmed).
 - `docker-compose.yml` now starts the database, `user-service`, `store-service`, `order-service`, `notification-analytics-service` and the frontend, from the images published on GHCR (the file describes `store-service` and the frontend only, built from neighbouring repositories).
@@ -151,9 +157,9 @@ The file was written on 18 October 2026. Since then:
 
 ## 7. Known limits
 
-- A customer cannot place an order yet: the order API and the order → store stock reservation call are not implemented.
-- `order-service` and `notification-analytics-service` have no authentication yet.
+- A customer cannot place an order from the application yet: the order API exists in `order-service`, but the gateway does not route `/api/cart` (GLOP-183) and the order screens of the front end are a prototype (`/prototype/commande`) that does not call this API.
+- `notification-analytics-service` has no authentication yet.
 - The service ports are published by `docker-compose.yml`, so the gateway can be bypassed on a machine that runs the stack. Only the frontend port should be published outside local development.
-- No timeout or circuit breaker on service-to-service calls yet, because no service calls another one yet. `store-service` retries its own concurrent stock updates.
+- No circuit breaker and no network retry on service-to-service calls. `order-service` sets a connection and a read timeout of 2 s on its calls to `store-service`. `store-service` retries its own concurrent stock updates.
 - The JWT secret is shared by all services: a leak affects all of them. A key pair (asymmetric signature) would avoid it and is a possible evolution.
 - The number of containers grows with the number of cities (section 3).
