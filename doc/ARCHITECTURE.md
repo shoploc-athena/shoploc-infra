@@ -114,7 +114,7 @@ Today only Lille is deployed in `docker-compose.yml`. Adding a city means adding
 - Service-to-service calls use a separate internal API protected by the `X-Internal-Api-Key` header, which the gateway does not route. Only the receiving side (`store-service`) exists today.
 - No asynchronous messaging: it was postponed on purpose (extra component to deploy and run).
 
-Details, contracts and resilience: [COMMUNICATION.md](COMMUNICATION.md).
+Details, contracts and resilience: [COMMUNICATION.md](COMMUNICATION.md), with two sequence diagrams: login and local check of the token (section 2), checkout with the stock reservation (section 5).
 
 ## 5. Decisions and where to find the reasons
 

@@ -44,6 +44,42 @@ Dashed arrows are designed but not implemented yet.
 
 `order-service` and `notification-analytics-service` have no security layer yet, so they verify nothing today. This must be added before the order API exists: order-service #8 (in review) adds it, with the same local check, the `city` claim compared with `CITY`, and the role `CUSTOMER` required on the cart and order routes.
 
+**Sequence on `develop`: login, then a merchant changes a stock.** The answers go back through the gateway (not drawn).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor M as Merchant (browser)
+    participant GW as Gateway (nginx)
+    participant US as user-service
+    participant DBU as user_lille
+    participant SS as store-service
+    participant DBS as store_lille
+    M->>GW: POST /api/users/auth/login (email, password)
+    Note over GW: city chosen from the host name (lille.shoploc.local)
+    GW->>US: POST /api/users/auth/login
+    US->>DBU: read the account
+    alt wrong email or password
+        US-->>M: 401 INVALID_CREDENTIALS
+    else account pending or disabled
+        US-->>M: 403 ACCOUNT_PENDING or ACCOUNT_DISABLED
+    else account active
+        US-->>M: 200 accessToken (JWT HS256 with sub, city, role, permissions, exp)
+    end
+    M->>GW: PUT /api/stores/{storeId}/articles/{articleId}/stock<br/>Authorization: Bearer JWT, body {availableQuantity, version}
+    GW->>SS: same request
+    Note over SS: checks signature, expiry and city of the token locally<br/>no call to user-service
+    SS->>DBS: is the sub of the token the owner of the store?
+    alt not the owner
+        SS-->>M: 403
+    else stock changed since it was read
+        SS-->>M: 409 STALE_STOCK_VERSION
+    else
+        SS->>DBS: update the stock (version + 1)
+        SS-->>M: 200 new stock and version
+    end
+```
+
 ### City
 
 - The gateway chooses the service instance from the host name and sends an `X-City` header (it replaces any `X-City` sent by the client).
@@ -133,6 +169,43 @@ Rules that make the calls safe to repeat or run at the same time:
 - **All or nothing.** If one line cannot be reserved, nothing is reserved.
 - **No deadlock.** The lines are processed in the order of the article ids, so two orders that share articles do not block each other.
 - **Concurrent writes.** The stock has a `version`. When another transaction changes the same stock, the transaction is started again (see section 6).
+
+**Sequence of a checkout, in review in order-service #8 (not on `develop`).** It is the caller of the internal API above. The answers to the customer go back through the gateway (not drawn).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Customer
+    participant GW as Gateway (nginx)
+    participant OS as order-service
+    participant DBO as order_lille
+    participant SS as store-service
+    participant DBS as store_lille
+    C->>GW: POST /api/orders (Bearer JWT, pick-up slot per store, payment mode)
+    GW->>OS: same request
+    Note over OS: checks the token locally<br/>signature, expiry, city, role CUSTOMER
+    OS->>DBO: read the cart
+    loop each store of the cart
+        OS->>SS: GET /api/stores/{id} and GET /api/products?storeId={id} (public, no token)
+        SS-->>OS: store, published articles and prices
+    end
+    Note over OS: one order per store, orderId generated before the reservation<br/>totals computed here, never sent by the client
+    loop each order
+        OS->>SS: POST /internal/stock-reservations {orderId, lines}<br/>X-Internal-Api-Key, timeout 2 s
+        SS->>DBS: reserve all the lines or none
+        SS-->>OS: 201, or 409 INSUFFICIENT_STOCK
+    end
+    alt every reservation succeeded
+        OS->>DBO: save the orders and empty the cart (one transaction)
+        OS-->>C: 201 orders CONFIRMED, payment TO_PAY, pick-up code
+    else a reservation failed, store-service is down or slower than 2 s, or the save failed
+        loop each order already sent to store-service
+            OS->>SS: POST /internal/stock-reservations/{orderId}/release
+            SS->>DBS: quantities back on sale
+        end
+        OS-->>C: 409 (for example INSUFFICIENT_STOCK) or 503 STORE_SERVICE_UNAVAILABLE
+    end
+```
 
 `store-service` also keeps three older routes under `/api/stores/{storeId}/articles/{articleId}/stock/reservations`, reserved to a token with the role `ORDER_SERVICE`. No token with this role is issued, so they cannot be used; the internal API above is the one `order-service` is meant to call.
 
