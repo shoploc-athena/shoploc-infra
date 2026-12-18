@@ -116,7 +116,7 @@ The next times, run only the `up` command.
 
 ## 6. What does not work yet
 
-- **Orders**: `order-service` starts and has its database, but it has no API yet, so a customer cannot place an order from the application.
+- **Orders**: `order-service` starts and has its database, but it has no API yet, so a customer cannot place an order from the application. The cart and order API is in review in order-service #8.
 - **Notifications**: `notification-analytics-service` starts but does nothing yet.
 - **Paris**: only the Lille instances are deployed. The Paris demo data exists in the services but no Paris instance is started by Compose.
 

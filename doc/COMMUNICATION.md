@@ -7,7 +7,7 @@ How the parts of ShopLoc talk to each other, as implemented on the `develop` bra
 | Link | Style | State |
 |---|---|---|
 | Browser → gateway → services | Synchronous REST/JSON, JWT in the `Authorization` header | Implemented |
-| `order-service` → `store-service` (stock reservation) | Synchronous REST/JSON on an internal API, key in `X-Internal-Api-Key` | Receiving side implemented (`store-service`). The calling side is **not** implemented |
+| `order-service` → `store-service` (stock reservation) | Synchronous REST/JSON on an internal API, key in `X-Internal-Api-Key` | Receiving side implemented (`store-service`). The calling side is **not** on `develop`: it is in review in order-service #8 (section 6) |
 | `order-service` → `user-service` (loyalty points) | Synchronous REST | Planned, not implemented |
 | `order-service` → `notification-analytics-service` (notifications) | Synchronous REST | Planned, not implemented |
 | Asynchronous events (message broker) | Not used | Postponed on purpose |
@@ -42,7 +42,7 @@ Dashed arrows are designed but not implemented yet.
 - claims: `sub` (user id), `city`, `role`, `permissions`, `iat`, `exp` (15 minutes by default);
 - `user-service` and `store-service` verify the signature and the expiry **locally**, with no call to another service, and refuse (`401`) a token that is missing, expired, modified or issued for another city.
 
-`order-service` and `notification-analytics-service` have no security layer yet, so they verify nothing today. This must be added before the order API exists.
+`order-service` and `notification-analytics-service` have no security layer yet, so they verify nothing today. This must be added before the order API exists: order-service #8 (in review) adds it, with the same local check, the `city` claim compared with `CITY`, and the role `CUSTOMER` required on the cart and order routes.
 
 ### City
 
@@ -81,7 +81,16 @@ The full list, with request and response fields, is in the README of each servic
 
 ### order-service (`/api/orders`)
 
-The gateway routes the prefix, but the service has **no controller yet**.
+The gateway routes the prefix, but the service has **no controller yet** on `develop`.
+
+In review in order-service #8 (described in the README of order-service on that branch):
+
+| Method and path | Access | Purpose |
+|---|---|---|
+| `POST /api/orders` | customer | Turn the cart into one order per store; prices and totals are read from `store-service`, never from the request |
+| `GET /api/cart`, `POST /api/cart/items`, `PUT` and `DELETE /api/cart/items/{articleId}` | customer | Read and change the cart of the customer of the token |
+
+The gateway does not route `/api/cart` yet (GLOP-183).
 
 ## 4. Errors
 
@@ -131,21 +140,21 @@ Rules that make the calls safe to repeat or run at the same time:
 
 | Mechanism | State | Details |
 |---|---|---|
-| **Idempotence** | Implemented | Stock reservation and release can be replayed safely (section 5). Checkout in `order-service` is planned to use an idempotency key (database schema is ready) |
+| **Idempotence** | Implemented | Stock reservation and release can be replayed safely (section 5). Checkout in `order-service` is planned to use an idempotency key (database schema is ready); order-service #8 does not use it yet (GLOP-108) |
 | **Retry** | Implemented, inside `store-service` | On a concurrent stock update, the transaction restarts from a fresh read, up to 5 attempts, with a short pause growing with each attempt (10 ms × attempt number). Not a network retry |
-| **Compensation (saga)** | Designed | The course file plans an order in steps (reserve the stock, pay, confirm) with the cancellation of the previous step on failure. `release` is the compensation of the reservation. The order flow itself is not implemented |
+| **Compensation (saga)** | Designed; in review in order-service #8 | The course file plans an order in steps (reserve the stock, pay, confirm) with the cancellation of the previous step on failure. `release` is the compensation of the reservation. The order flow is not on `develop`. In order-service #8, each order makes one reservation call; if a later reservation, the save or the cart clear fails, the stock already reserved is released. The release is tried once (durable retry: GLOP-99) |
 | **Eventual consistency** | Designed | If adding loyalty points fails, the order stays valid and the operation is replayed later. Not implemented |
 | **Health checks** | Implemented | Spring Actuator `/actuator/health` on every service; Compose waits for the databases and the services to be healthy before starting the gateway |
-| **Timeout** | **Not implemented** | No HTTP client exists yet between services, so there is nothing to time out. The call from `order-service` must set a connection and a read timeout when it is written |
-| **Circuit breaker** | **Not implemented** | Same reason. It was not judged necessary for the first calls; to be reconsidered when `order-service` calls `store-service`, `user-service` and `notification-analytics-service` |
+| **Timeout** | **Not on `develop`**; in review in order-service #8 | No HTTP client exists yet between services on `develop`. In order-service #8, the calls to `store-service` have a connection and a read timeout of 2 s (`shoploc.store-service.timeout`); when `store-service` is down or too slow, `order-service` answers `503` `STORE_SERVICE_UNAVAILABLE` |
+| **Circuit breaker** | **Not implemented** | It was not judged necessary for the first calls; to be reconsidered when `order-service` calls `store-service`, `user-service` and `notification-analytics-service` (GLOP-99) |
 | **Asynchronous messaging** | Not used | A broker (RabbitMQ) adds a component to deploy and supervise. The course file postpones it until notifications need it |
 
 The browser client (`shoploc-frontend`) attaches the token to `/api` calls, disables cookies and caching, and on a `401` clears the session and goes back to the login page. It has no timeout or retry.
 
 ## 7. Known limits
 
-- The order flow (checkout, reservation, payment, points, notifications) is not implemented: `order-service` has a schema but no API and no client for other services.
-- No timeout, circuit breaker or network retry between services yet.
+- The order flow (checkout, reservation, payment, points, notifications) is not implemented on `develop`: `order-service` has a schema but no API and no client for other services. order-service #8 (in review) adds the checkout and the stock reservation, with these limits: the release is tried once; after a timeout, the release can answer `404` before the delayed reservation reaches `store-service`, which then stays without an order (both to be covered by GLOP-99); `POST /api/orders` has no idempotency key yet (GLOP-108).
+- No circuit breaker or network retry between services yet. The only timeout is the one of order-service #8, in review.
 - `order-service` and `notification-analytics-service` verify no token.
 - The internal key is a shared secret: whoever has it can reserve and release stock. Rotating it means restarting both services.
 - The `X-City` header is sent by the gateway but not used by the services.

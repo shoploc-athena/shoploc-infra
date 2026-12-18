@@ -42,7 +42,7 @@ flowchart TD
 
 | Package | Content |
 |---|---|
-| `controller` | `AuthController` (login), `UserController` (merchant sign-up, user detail), `MerchantDecisionController` (list, accept, reject requests) |
+| `controller` | `AuthController` (login), `UserController` (merchant sign-up, list and detail of merchant requests), `MerchantDecisionController` (accept, reject requests) |
 | `service` | `AuthService`, `MerchantService`, `MerchantDecisionService`, `AssociationInitializationService` (creates the first administrator account at start-up) |
 | `repository` | Spring Data interfaces: `AppUserRepository`, `MerchantRequestRepository`, `UserPermissionRepository` |
 | `entity` | `AppUser`, `MerchantRequest`, `UserPermission` and the enums `UserRole`, `UserStatus`, `PermissionType`, `MerchantRequestStatus` |
@@ -99,6 +99,8 @@ Both contain only the Spring Boot application class and the configuration. `orde
 
 **Proposed structure for `order-service`**: by layers, like `user-service`, with the packages `controller`, `service`, `repository`, `entity`, `dto`, `exception`, `config`, plus a `client` package holding the calls to `store-service`, `user-service` and `notification-analytics-service`, so the rest of the code does not depend on how those calls are made. `notification-analytics-service` follows the same layout.
 
+**In review: order-service #8** follows this structure, with a `client` package for `store-service` only and a `security` package for the JSON answers to `401` and `403`. Calls go one way only, controller → service → repository or client, which `LayeredArchitectureTest` (ArchUnit) checks on every build. `@Transactional` is on the service layer only, and no transaction is open during a call to `store-service`.
+
 ## 5. shoploc-frontend: organisation by features
 
 React application in `src/`, with Redux Toolkit for the state.
@@ -146,4 +148,4 @@ We did not use a hexagonal architecture (ports and adapters). The services are s
 - **Package dependencies** were cleaned in GLOP-178: no cycle between packages in `user-service` and `store-service`, and the unused `Product` entity, repository and table were removed.
 - **Two styles in the backend** (layers in `user-service`, features in `store-service`). The team prefers layers. Converting `store-service` is tracked in GLOP-180 and is not done before the MVP: moving about sixty files of a working service is risky and adds no feature.
 - **Duplicated code** between `user-service` and `store-service` (error handler, JWT validation). Not planned: a shared library would couple the build of the services. Accepted for now.
-- **`order-service` and `notification-analytics-service` have no business code yet.** Work in progress (order API, stock call).
+- **`order-service` and `notification-analytics-service` have no business code on `develop` yet.** The order API and the stock call are in review in order-service #8.

@@ -65,7 +65,7 @@ flowchart LR
 |---|---|---|---|
 | `user-service` | Accounts, JWT authentication, roles and permissions, merchant registration and its validation by the association, first association account | `user_<city>` database | Implemented: registration, login, merchant request list/detail/accept/reject |
 | `store-service` | Stores, articles (products and services), stock, article images, public catalogue, favourites | `store_<city>` database, image volume | Implemented: store profile, articles, stock, images, public catalogue, demo data, internal stock reservation API. Favourites: not yet |
-| `order-service` | Carts, click & collect orders, payment, pick-up, payouts | `order_<city>` database | **Database schema only** (Flyway V1, Testcontainers tests). No REST API, no security layer yet |
+| `order-service` | Carts, click & collect orders, payment, pick-up, payouts | `order_<city>` database | **Database schema only** (Flyway V1, Testcontainers tests). No REST API, no security layer yet. In review: pull request order-service #8 adds the cart and order API, the JWT check and the stock reservation call to `store-service` |
 | `notification-analytics-service` | Notifications and statistics | none yet | **Skeleton**: Spring Boot project with the health endpoint |
 | `shoploc-frontend` | React application (PWA) and nginx gateway | none | Implemented: login, merchant registration, association review screens and admin area, merchant store profile and articles, public catalogue |
 | `shoploc-infra` | Docker Compose, database initialisation, end-to-end tests, documentation | none | Implemented |
@@ -151,9 +151,9 @@ The file was written on 18 October 2026. Since then:
 
 ## 7. Known limits
 
-- A customer cannot place an order yet: the order API and the order → store stock reservation call are not implemented.
+- A customer cannot place an order yet: the order API and the order → store stock reservation call are not on `develop` (in review in order-service #8). The gateway does not route `/api/cart` yet (GLOP-183).
 - `order-service` and `notification-analytics-service` have no authentication yet.
 - The service ports are published by `docker-compose.yml`, so the gateway can be bypassed on a machine that runs the stack. Only the frontend port should be published outside local development.
-- No timeout or circuit breaker on service-to-service calls yet, because no service calls another one yet. `store-service` retries its own concurrent stock updates.
+- No timeout or circuit breaker on service-to-service calls on `develop`, because no service calls another one yet. order-service #8 (in review) sets a 2 s timeout on its calls to `store-service`; there is still no circuit breaker. `store-service` retries its own concurrent stock updates.
 - The JWT secret is shared by all services: a leak affects all of them. A key pair (asymmetric signature) would avoid it and is a possible evolution.
 - The number of containers grows with the number of cities (section 3).
