@@ -179,6 +179,7 @@ erDiagram
     cart {
         uuid id PK
         uuid customer_id UK
+        bigint version
     }
     cart_item {
         uuid id PK
@@ -228,10 +229,10 @@ erDiagram
     }
 ```
 
-- The schema (migration `V1`) is the work of the data model. It is tested against a real PostgreSQL with Testcontainers. **There is no JPA entity and no REST API on `develop` yet**: `order-service` does not read or write these tables for now. order-service #8 (in review) adds the JPA entities on these tables, and migration `V2`, which adds a `version` column to `cart` (optimistic locking of the cart).
+- The schema (migration `V1`) is the work of the data model. It is tested against a real PostgreSQL with Testcontainers. `order-service` maps these tables with JPA entities. Migration `V2` adds a `version` column to `cart` (optimistic locking of the cart).
 - `customer_id`, `store_id` and `article_id` are identifiers of other services (no foreign key).
 - An order keeps a **copy** of what the customer bought (`store_name`, `customer_display_name`, and for each line the `label` and `unit_price`). The history of an order stays correct even if the store or the article changes later.
-- `order_checkout.idempotency_key` is optional and, when it is set, unique per customer (partial unique index on `(customer_id, idempotency_key)`). The schema is ready for an idempotent checkout, but the idempotent handling of a replayed request is still to be implemented in GLOP-108: order-service #8 does not fill the key yet.
+- `order_checkout.idempotency_key` is optional and, when it is set, unique per customer (partial unique index on `(customer_id, idempotency_key)`). The schema is ready for an idempotent checkout, but the idempotent handling of a replayed request is still to be implemented in GLOP-108: `order-service` does not fill the key yet.
 - `customer_order` statuses: `CONFIRMED`, `PREPARING`, `READY`, `COLLECTED`, `CANCELLED`, `EXPIRED`. Payment modes: `ON_SITE`, `ONLINE`, `WALLET`. Payment statuses: `TO_PAY`, `IN_PROGRESS`, `PAID`, `FAILED`, `REFUND_DUE`, `REFUNDED`.
 - The pick-up code is unique per store among the active orders. Every status change is recorded in `order_status_history` (audit trail, never deleted with the order).
 - Money is in cents and `line_total = unit_price * quantity` is checked by the database.

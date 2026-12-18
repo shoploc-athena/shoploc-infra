@@ -34,7 +34,7 @@ Related documents: [ARCHITECTURE.md](ARCHITECTURE.md), [CODE_ARCHITECTURE.md](CO
 
 ### ADR-07: JWT signed with HS256 and a shared secret, checked locally
 
-- **Status**: implemented. `user-service` issues the token; `user-service` and `store-service` check it; order-service #8 (in review) checks it too.
+- **Status**: implemented. `user-service` issues the token; `user-service`, `store-service` and `order-service` check it.
 - **Context**: each service must know who calls it and from which city. The course file (1.2) asks each service to check the token without calling `user-service` back.
 - **Options considered**:
   1. Check each token by calling `user-service`. Not retained (course file 1.2): every request would depend on a call to `user-service`.
@@ -59,7 +59,7 @@ Related documents: [ARCHITECTURE.md](ARCHITECTURE.md), [CODE_ARCHITECTURE.md](CO
 
 ### ADR-09: Internal API with a shared key for service-to-service calls
 
-- **Status**: receiving side implemented in `store-service`. The calling side is in review in order-service #8. The course file does not describe these calls.
+- **Status**: implemented: `order-service` calls, `store-service` receives (stock reservation and release). The course file does not describe these calls.
 - **Context**: `order-service` must reserve and release the stock of an order in `store-service`. These calls are made by a service, not by a user, and must not be reachable from a browser.
 - **Options considered**:
   1. Routes under `/api/stores/{storeId}/articles/{articleId}/stock/reservations`, reserved to a token with the role `ORDER_SERVICE`. They still exist in `store-service`, but no token with this role is issued, so they cannot be used.
@@ -71,7 +71,7 @@ Related documents: [ARCHITECTURE.md](ARCHITECTURE.md), [CODE_ARCHITECTURE.md](CO
 
 ### ADR-10: Layered architecture for all services
 
-- **Status**: layers in `user-service` and in order-service #8 (in review). `store-service` is still organised by features; its conversion to layers is planned after the MVP (GLOP-180).
+- **Status**: layers in `user-service` and `order-service`. `store-service` is still organised by features; its conversion to layers is planned after the MVP (GLOP-180).
 - **Context**: the course file does not describe a hexagonal architecture: it assumes a servlet filter, then a controller, and Spring Data JPA. The backend services were written by different people, so two styles coexist.
 - **Options considered**:
   1. Layers: `controller` → `service` → `repository`.
@@ -79,7 +79,7 @@ Related documents: [ARCHITECTURE.md](ARCHITECTURE.md), [CODE_ARCHITECTURE.md](CO
   3. Hexagonal architecture (ports and adapters), considered for `order-service` in a first version of GLOP-98. Set aside on 14 December 2026 to stay consistent with the course file and the other services (GLOP-171). The services are small, and its extra interfaces would have cost more time than they bring.
 - **Decision**: layers, the target for all services.
 - **Justification**: consistent with the course file and with `user-service`; simple to learn; a class is easy to find by its role; fits small services with few business concepts; the team prefers it.
-- **Consequences**: until GLOP-180, two styles remain in the backend: converting `store-service` means moving about sixty files of a working service, which is risky and adds no feature. In order-service #8, guard rails keep the layers: a controller never calls a repository, `@Transactional` is on the service layer only, and `LayeredArchitectureTest` (ArchUnit) checks the direction of the calls on every build.
+- **Consequences**: until GLOP-180, two styles remain in the backend: converting `store-service` means moving about sixty files of a working service, which is risky and adds no feature. In `order-service`, guard rails keep the layers: a controller never calls a repository, `@Transactional` is on the service layer only, and `LayeredArchitectureTest` (ArchUnit) checks the direction of the calls on every build.
 - **Details**: [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md), sections 1, 4, 6 and 7.
 
 ### ADR-11: No e-mail in the MVP
@@ -134,7 +134,7 @@ Related documents: [ARCHITECTURE.md](ARCHITECTURE.md), [CODE_ARCHITECTURE.md](CO
 
 ### ADR-15: Timeout and compensation on the order → store call, no circuit breaker yet
 
-- **Status**: in review in order-service #8.
+- **Status**: implemented in `order-service`.
 - **Context**: during a checkout, `order-service` calls `store-service` synchronously (ADR-08), and `store-service` can be down or slow.
 - **Options considered**: timeout, compensation, network retry, circuit breaker, asynchronous messaging (limit of the last one: see ADR-08).
 - **Decision**: a connection and a read timeout of 2 s on the calls to `store-service`, with a `503` `STORE_SERVICE_UNAVAILABLE` answer. When a step fails, the reservations already sent are released (compensation, course file 1.3). The reservation is idempotent per `orderId`. No network retry and no circuit breaker for now.
