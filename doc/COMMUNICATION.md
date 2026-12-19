@@ -23,7 +23,7 @@ flowchart LR
     Browser -->|"REST + JWT"| GW
     GW -->|"/api/users"| US
     GW -->|"/api/stores, /api/articles, /api/products"| SS
-    GW -->|"/api/orders"| OS
+    GW -->|"/api/cart, /api/orders"| OS
     OS -.->|"planned: /internal/stock-reservations<br/>X-Internal-Api-Key"| SS
     OS -.->|"planned: loyalty points"| US
     OS -.->|"planned: notifications"| NS
@@ -124,7 +124,7 @@ Described in the README of `order-service`.
 | `POST /api/orders` | customer | Turn the cart into one order per store; prices and totals are read from `store-service`, never from the request. Only the payment mode `ON_SITE` is accepted (`422` otherwise) |
 | `GET /api/cart`, `POST /api/cart/items`, `PUT` and `DELETE /api/cart/items/{articleId}` | customer | Read and change the cart of the customer of the token |
 
-The gateway routes `/api/orders` but not `/api/cart` yet (GLOP-183).
+The gateway routes both `/api/cart` and `/api/orders` to `order-service` (GLOP-189). The order screens of the front end are still a prototype and do not call this API yet.
 
 ## 4. Errors
 
@@ -224,7 +224,7 @@ The browser client (`shoploc-frontend`) attaches the token to `/api` calls, disa
 
 ## 7. Known limits
 
-- The order flow is implemented up to the creation of the orders and the stock reservation; payment, points and notifications are not. Limits of the checkout: the release is tried once; after a timeout, the release can answer `404` before the delayed reservation reaches `store-service`, which then stays without an order (both to be covered by GLOP-99); `POST /api/orders` has no idempotency key yet (GLOP-108); the gateway does not route `/api/cart` yet (GLOP-183).
+- The order flow is implemented up to the creation of the orders and the stock reservation; payment, points and notifications are not. Limits of the checkout: the release is tried once; after a timeout, the release can answer `404` before the delayed reservation reaches `store-service`, which then stays without an order (both to be covered by GLOP-99); `POST /api/orders` has no idempotency key yet (GLOP-108). The gateway routes `/api/cart`, but the order screens of the front end are still a prototype and do not call this API yet.
 - No circuit breaker or network retry between services yet. The only timeout is the one of `order-service` on its calls to `store-service`.
 - `notification-analytics-service` verifies no token.
 - The internal key is a shared secret: whoever has it can reserve and release stock. Rotating it means restarting both services.
