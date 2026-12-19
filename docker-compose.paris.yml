@@ -64,6 +64,11 @@ services:
       CITY: paris
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY is required}
       STORE_SERVICE_URL: http://store-service-paris:8080
+    depends_on:
+      db:
+        condition: service_healthy
+      store-service-paris:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8086:8080"
 

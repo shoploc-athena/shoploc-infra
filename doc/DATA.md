@@ -22,12 +22,20 @@ How ShopLoc stores its data, as implemented on the `develop` branches. The reaso
 | `user_lille` | `user_lille` | `user-service` (Lille) |
 | `store_lille` | `store_lille` | `store-service` (Lille) |
 | `order_lille` | `order_lille` | `order-service` (Lille) |
+| `user_paris` | `user_paris` | `user-service-paris` (optional Paris overlay) |
+| `store_paris` | `store_paris` | `store-service-paris` (optional Paris overlay) |
+| `order_paris` | `order_paris` | `order-service-paris` (optional Paris overlay) |
 
 Each service instance receives the credentials of its own database only (`DB_URL`, `DB_USER`, `DB_PASSWORD` in `docker-compose.yml`), so an instance cannot read the database of another service or of another city. The database container publishes no port on the host: it is reachable only by the services inside the Compose network.
 
-Only Lille exists in `docker-compose.yml`. Adding a city means adding three `create_db` lines (for example `user_paris`) and the matching service instances. The passwords come from the `.env` file and are never committed.
+The default `docker-compose.yml` starts Lille. The optional `docker-compose.paris.yml` overlay adds Paris
+and supplies its database passwords from `.env`. On a new volume, `db/init-db.sh` creates the databases
+for both cities when the Paris overlay is enabled. To add Paris to an existing Lille volume without
+deleting data, use `db/ensure-paris-db.sh` as described in [RUN.md](RUN.md#7-start-the-optional-paris-services).
 
-The data survives container removal thanks to the `db-data` volume. The images uploaded for articles are files, not database rows, and live in the `store-lille-images` volume. `docker compose down -v` deletes both volumes.
+The data survives container removal thanks to the `db-data` volume. Article images are files, not database
+rows: Lille uses `store-lille-images`, and Paris uses the separate `store-paris-images` volume when enabled.
+`docker compose down -v` deletes the volumes selected by the Compose overlays.
 
 ## 3. Conventions shared by the services
 
@@ -250,5 +258,6 @@ No database yet. It is a skeleton. The notifications and indicators planned in t
 
 - No backup or restore procedure yet (the architecture file plans backups per database).
 - The `db-data` volume is the only copy of the data: `docker compose down -v` erases everything.
-- Only Lille is created by `db/init-db.sh`.
+- `db/init-db.sh` creates Paris databases only when the Paris overlay is enabled on a new volume; use
+  `db/ensure-paris-db.sh` to add them to an existing Lille volume.
 - Each city needs its own service instances, so the number of containers grows with the number of cities (see [ARCHITECTURE.md](ARCHITECTURE.md), section 3).

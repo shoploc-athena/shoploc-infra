@@ -41,6 +41,13 @@ jobs:
       - name: Validate the demo overlay
         run: docker compose -f docker-compose.yml -f docker-compose.demo.yml config --quiet
 
+      - name: Validate the Paris demo overlay
+        env:
+          USER_PARIS_DB_PASSWORD: ci-only-password
+          STORE_PARIS_DB_PASSWORD: ci-only-password
+          ORDER_PARIS_DB_PASSWORD: ci-only-password
+        run: docker compose -f docker-compose.yml -f docker-compose.paris.yml -f docker-compose.paris.demo.yml config --quiet
+
   e2e:
     needs: build
     runs-on: ubuntu-latest
@@ -114,3 +121,26 @@ jobs:
         with:
           name: playwright-report
           path: e2e/playwright-report/
+
+  paris:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_DB: shoploc
+      POSTGRES_USER: shoploc
+      POSTGRES_PASSWORD: ci-only-password
+      USER_LILLE_DB_PASSWORD: ci-only-password
+      STORE_LILLE_DB_PASSWORD: ci-only-password
+      ORDER_LILLE_DB_PASSWORD: ci-only-password
+      USER_PARIS_DB_PASSWORD: ci-only-password
+      STORE_PARIS_DB_PASSWORD: ci-only-password
+      ORDER_PARIS_DB_PASSWORD: ci-only-password
+      JWT_SECRET: ci-only-jwt-secret-at-least-32-characters-long
+      INTERNAL_API_KEY: ci-only-internal-key-at-least-32-characters-long
+      ASSOCIATION_ADMIN_EMAIL: ci-admin@example.org
+      ASSOCIATION_ADMIN_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start Paris services and verify city isolation
+        run: bash tests/paris-stack.test.sh
