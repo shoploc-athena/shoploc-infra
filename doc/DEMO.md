@@ -2,9 +2,10 @@
 
 ## Start with the demo data
 
-The demo data gives a ready-to-use city, without typing anything: fictitious accounts, stores, articles and
-stock. It is loaded by the Spring profile `demo` of `user-service` and `store-service`, which
-`docker-compose.demo.yml` enables. The main `docker-compose.yml` never enables it.
+The demo data gives ready-to-use fictitious accounts, stores, articles and stock. The
+`docker-compose.demo.yml` overlay enables it for Lille. To load Paris demo data as well, use
+`docker-compose.paris.demo.yml` with the optional Paris overlay. The main `docker-compose.yml` never enables
+the demo profile.
 
 1. Configure `.env` and the hosts file as described in the [README](../README.md#configuration).
 2. Start the platform with the demo overlay.
@@ -20,7 +21,8 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v   # firs
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait
 ```
 
-3. Open http://lille.shoploc.local:3000 and log in with one of the accounts below.
+3. Open http://lille.shoploc.local:3000 and log in with a Lille account. To start Paris as well, follow
+   [RUN.md, section 7](RUN.md#7-start-the-optional-paris-services).
 
 ### Demo accounts
 
@@ -77,8 +79,8 @@ Pattern: `00000000-0000-4000-8000-<city><type><number>`, with city `1` = Lille a
 ### Behaviour
 
 - **Each city only gets its own data.** An instance loads the files of its `CITY` only, and each file refuses
-  to run in another city. The docker-compose runs the Lille instances only: the Paris data is loaded by an
-  instance started with `CITY=paris`, and the services' tests check it. The CI of this repository starts
+  to run in another city. The default Compose file runs Lille; the optional Paris overlay starts instances
+  with `CITY=paris` and the Paris demo overlay loads only Paris data. The CI of this repository starts
   the demo and checks that Lille has its 3 stores, no Paris store, and that the Lille customer can log in
   while the Paris customer cannot.
 - **No duplicates.** Restarting the platform never adds rows: each row has a fixed id and is inserted only

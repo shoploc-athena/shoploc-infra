@@ -105,7 +105,10 @@ Trade-off of this choice:
 
 Moving to the dynamic selection of the course file would be a change in each service. It has not been done.
 
-Today only Lille is deployed in `docker-compose.yml`. Adding a city means adding a gateway block, the service instances and the databases (`db/init-db.sh`). Paris demo data exists in `store-service` but no Paris instance runs yet.
+The default `docker-compose.yml` starts Lille. An optional `docker-compose.paris.yml` overlay starts the Paris
+service instances and databases; `docker-compose.demo.yml` can enable Paris demo data as well. The gateway
+still routes Lille only, so the Paris services are available directly on localhost ports 8084–8086 until a
+separate frontend change adds Paris routing.
 
 ## 4. Communication in short
 
