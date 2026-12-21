@@ -1,0 +1,14 @@
+# Use together with docker-compose.yml and docker-compose.paris.yml.
+# Loads Paris-only demo accounts and articles; never use in production.
+services:
+  user-service-paris:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+
+  store-service-paris:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+
+  order-service-paris:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo

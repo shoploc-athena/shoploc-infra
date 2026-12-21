@@ -36,7 +36,7 @@ openssl rand -base64 48
 
 Use one result for `JWT_SECRET` and another one for `INTERNAL_API_KEY`. The password of `ASSOCIATION_ADMIN_PASSWORD` needs 12 characters minimum. The `.env` file contains secrets and is ignored by Git: never commit it, never paste it in a ticket or a message.
 
-> **Note:** `ASSOCIATION_ADMIN_EMAIL` and `ASSOCIATION_ADMIN_PASSWORD` are only used to create the association account the first time the platform starts on an empty database. If the account already exists, changing these values in `.env` does not change it: log in with the original values, or reset the local data (section 7).
+> **Note:** `ASSOCIATION_ADMIN_EMAIL` and `ASSOCIATION_ADMIN_PASSWORD` are only used to create the association account the first time the platform starts on an empty database. If the account already exists, changing these values in `.env` does not change it: log in with the original values, or reset the local data (section 8).
 
 **3. Add the city hosts**
 
@@ -118,9 +118,39 @@ The next times, run only the `up` command.
 
 - **Orders**: the cart and order API of `order-service` works and the gateway routes `/api/cart` and `/api/orders` (GLOP-183), but the order screens of the front end are a prototype that does not call this API, so a customer cannot place an order from the application yet.
 - **Notifications**: `notification-analytics-service` starts but does nothing yet.
-- **Paris**: only the Lille instances are deployed. The Paris demo data exists in the services but no Paris instance is started by Compose.
+- **Paris gateway**: the optional Paris service instances can be started as described in section 7, but the
+  frontend gateway does not route Paris yet. The services are available directly on localhost ports 8084–8086.
 
-## 7. Everyday commands
+## 7. Start the optional Paris services
+
+The Paris instances are optional and are not routed by the frontend. They publish `store-service` on port
+8084, `user-service` on 8085 and `order-service` on 8086, bound to localhost.
+
+The PostgreSQL init scripts run only when the `db-data` volume is first created. To add Paris to an existing
+Lille installation without deleting its data, start the database with the Paris overlay, then run the
+repeatable database setup script before starting the Paris services:
+
+The first command recreates the PostgreSQL container because the Paris overlay adds environment variables.
+This briefly interrupts database access for Lille services; existing data remains in the volume.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.paris.yml up -d --wait db
+docker compose -f docker-compose.yml -f docker-compose.paris.yml exec -T db sh /usr/local/bin/ensure-paris-db.sh
+docker compose -f docker-compose.yml -f docker-compose.paris.yml pull store-service-paris user-service-paris order-service-paris
+docker compose -f docker-compose.yml -f docker-compose.paris.yml up -d --wait --wait-timeout 240 store-service-paris user-service-paris order-service-paris
+```
+
+The first command creates the Paris databases automatically on a new volume. On an existing volume, the
+second command creates only missing Paris roles and databases and can safely be repeated. Keep the Paris
+passwords in `.env` unchanged after setup, or rerun the script and restart the Paris services after changing
+them. To load Paris demo accounts and articles, add `-f docker-compose.paris.demo.yml` to the final `up`
+command. Add `-f docker-compose.demo.yml` as well if you also want Lille demo data.
+
+The Paris gateway host is not configured yet: use the services directly (for example
+`http://localhost:8085/actuator/health`). Do not use `paris.shoploc.local:3000` until the frontend routing
+change is delivered.
+
+## 8. Everyday commands
 
 | Goal | Command |
 |---|---|
@@ -129,7 +159,9 @@ The next times, run only the `up` command.
 | Stop the platform, keep the data | `docker compose down` |
 | Update to the latest images | `docker compose pull` then `docker compose up -d --wait` |
 
-When you started with the demo overlay, add `-f docker-compose.yml -f docker-compose.demo.yml` to these commands, so that Compose keeps the demo settings.
+When using the Lille demo overlay, add `-f docker-compose.yml -f docker-compose.demo.yml` to these commands.
+To manage both cities, also include `-f docker-compose.paris.yml`; add `-f docker-compose.paris.demo.yml`
+only when using Paris demo data.
 
 **Reset everything**
 
@@ -139,9 +171,18 @@ When you started with the demo overlay, add `-f docker-compose.yml -f docker-com
 docker compose down -v
 ```
 
+This command resets the default Lille stack. If you have started Paris, use the Paris overlay as well:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.paris.yml down -v
+```
+
+The Paris overlay requires `USER_PARIS_DB_PASSWORD`, `STORE_PARIS_DB_PASSWORD` and
+`ORDER_PARIS_DB_PASSWORD` in `.env`, even when only stopping or resetting the stack.
+
 A reset is also needed to apply a change to `db/init-db.sh`, which only runs when the database volume is created.
 
-## 8. Run the tests of a service
+## 9. Run the tests of a service
 
 In the repository of a Java service (`user-service`, `store-service`, `order-service`, `notification-analytics-service`):
 
@@ -162,23 +203,29 @@ npm run build
 
 `npm run dev` starts the front end alone, for development.
 
-## 9. Problems and solutions
+## 10. Problems and solutions
 
 | Problem | Likely cause | What to do |
 |---|---|---|
 | `JWT_SECRET is required` (or another variable) when starting | The variable is empty or missing in `.env` | Fill it in `.env`, then start again |
 | `http://localhost:3000` shows 404 | Normal: unknown host | Use `http://lille.shoploc.local:3000` |
 | `lille.shoploc.local` cannot be found | The hosts line is missing | Add it (section 2, step 3) |
-| Port already in use | Another program uses 3000, 8080, 8081, 8082 or 8083 | Stop it, or set `FRONTEND_PORT` in `.env` for the front end |
+| Port already in use | Another program uses 3000, 8080–8086 | Stop it, or set `FRONTEND_PORT` in `.env` for the front end |
 | A service stays `unhealthy` or restarts | Configuration or database error | `docker compose logs <service>` and read the last error |
 | Services answer 401 on login or API calls after a change of `JWT_SECRET` | Tokens signed with the old secret are rejected | Log in again |
 | `store-service` answers 401 to internal calls | `INTERNAL_API_KEY` empty, or different between `store-service` and `order-service` | Use the same value for both |
-| Login with the association account fails after you changed `ASSOCIATION_ADMIN_*` in `.env` | The account was created at the first start and is not updated | Use the original values, or reset the local data (section 7: it deletes all your local data) |
-| Permission errors on article photos in the `store-service` logs | The volume was created with other rights | Reset the local data (section 7: it deletes all your local data), then start again |
+| Login with the association account fails after you changed `ASSOCIATION_ADMIN_*` in `.env` | The account was created at the first start and is not updated | Use the original values, or reset the local data (section 8: it deletes all your local data) |
+| Permission errors on article photos in the `store-service` logs | The volume was created with other rights | Reset the local data (section 8: it deletes all your local data), then start again |
 | Very slow start on Apple Silicon | The images run through emulation | Wait, or allow more memory and CPUs to Docker Desktop |
 | Demo accounts do not exist, or the catalogue mixes demo and sample products | The platform was started without the demo overlay, or on an old database | Start the demo as described in section 5 (the first start deletes all your local data) |
 | You overwrote `.env` | `cp` without `-n` | Recreate it; the values of a running container can be read with `docker inspect` (do not share them) |
 
-## 10. Add a city
+## 11. Add a city
 
-See [Gateway and cities](../README.md#gateway-and-cities) in the README. A new city needs its own service instances, three more databases in `db/init-db.sh`, and a new `server` block in the gateway configuration (`nginx.conf` in `shoploc-frontend`).
+For the optional Paris instances, follow [section 7](#7-start-the-optional-paris-services). When adding Paris
+to an existing Lille database volume, run `db/ensure-paris-db.sh` as shown there; it creates missing Paris
+roles and databases without deleting existing data.
+
+For another city, add its service instances and database credentials to Compose, add its databases to
+`db/init-db.sh`, and add a `server` block to `nginx.conf` in `shoploc-frontend`. Update the gateway and city
+documentation in the [README](../README.md#gateway-and-cities) as well.
