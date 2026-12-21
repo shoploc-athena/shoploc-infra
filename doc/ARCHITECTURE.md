@@ -82,10 +82,10 @@ The nginx of the frontend container is the entry point **for browsers**. It deci
 |---|---|
 | `/api/users` | `user-service` |
 | `/api/stores`, `/api/articles`, `/api/products` | `store-service` |
-| `/api/orders` | `order-service` |
+| `/api/cart`, `/api/orders` | `order-service` |
 | `/internal` | not routed: service-to-service calls only |
 
-An unknown host gets a 404 and never reaches a service. No service reads the `X-City` header today: `user-service` and `store-service` check the `city` claim of the JWT against their own `CITY` (see below), and the other two services check nothing yet.
+An unknown host gets a 404 and never reaches a service. Services do not read the `X-City` header: `user-service`, `store-service` and `order-service` check the `city` claim of the JWT against their own `CITY` (see below), while `notification-analytics-service` does not verify tokens yet.
 
 **The gateway is not the only way in with the current Compose file.** For local development and debugging, `docker-compose.yml` also publishes the port of every service on the host: `8080` (`store-service`), `8081` (`user-service`), `8082` (`order-service`), `8083` (`notification-analytics-service`), next to `3000` for the frontend. A caller on the host can therefore reach a service without nginx, including the `/internal` routes of `store-service`, which are protected only by the `X-Internal-Api-Key` header. In a deployment, only the frontend port should be published (see the known limits).
 
@@ -151,13 +151,13 @@ The file was written on 18 October 2026. Since then:
 - **Cities**: one instance of each service per city, instead of one instance selecting the database dynamically (see section 3).
 - Integration tests with a database use **Testcontainers** (a throwaway PostgreSQL), which the file had set aside. End-to-end tests run on the Compose stack with Playwright (the file said the choice was still to be confirmed).
 - `docker-compose.yml` now starts the database, `user-service`, `store-service`, `order-service`, `notification-analytics-service` and the frontend, from the images published on GHCR (the file describes `store-service` and the frontend only, built from neighbouring repositories).
-- The gateway routes `/api/users`, `/api/stores`, `/api/articles`, `/api/products` and `/api/orders`, and sets the city from the host name.
+- The gateway routes `/api/users`, `/api/stores`, `/api/articles`, `/api/products`, `/api/cart` and `/api/orders`, and sets the city from the host name.
 - Service-to-service calls use an internal API key, not described in the file.
 - Not done yet: `partner-mock`, Stripe, Grafana, asynchronous events, the order → user and order → notification calls.
 
 ## 7. Known limits
 
-- A customer cannot place an order from the application yet: the order API exists in `order-service`, but the gateway does not route `/api/cart` (GLOP-183) and the order screens of the front end are a prototype (`/prototype/commande`) that does not call this API.
+- A customer cannot place an order from the application yet: the gateway routes `/api/cart` and `/api/orders` (GLOP-183), but the order screens of the front end are a prototype (`/prototype/commande`) that does not call this API.
 - `notification-analytics-service` has no authentication yet.
 - The service ports are published by `docker-compose.yml`, so the gateway can be bypassed on a machine that runs the stack. Only the frontend port should be published outside local development.
 - No circuit breaker and no network retry on service-to-service calls. `order-service` sets a connection and a read timeout of 2 s on its calls to `store-service`. `store-service` retries its own concurrent stock updates.

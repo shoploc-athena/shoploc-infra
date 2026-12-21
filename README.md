@@ -111,7 +111,7 @@ The front end container runs nginx, which is the single entry point. Each city h
 |---|---|
 | `/api/users` | `user-service-lille` |
 | `/api/stores`, `/api/articles`, `/api/products` | `store-service-lille` |
-| `/api/orders` | `order-service-lille` |
+| `/api/cart`, `/api/orders` | `order-service-lille` |
 
 - The city is deduced from the host name (`lille.shoploc.local`) and sent to the services in the `X-City` header. An `X-City` header sent by the browser is overwritten, so it is never forwarded.
 - An unknown host receives a 404 from nginx and no service is called.
