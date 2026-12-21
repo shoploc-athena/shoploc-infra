@@ -80,9 +80,9 @@ Pattern: `00000000-0000-4000-8000-<city><type><number>`, with city `1` = Lille a
 
 - **Each city only gets its own data.** An instance loads the files of its `CITY` only, and each file refuses
   to run in another city. The default Compose file runs Lille; the optional Paris overlay starts instances
-  with `CITY=paris` and the Paris demo overlay loads only Paris data. The CI of this repository starts
-  the demo and checks that Lille has its 3 stores, no Paris store, and that the Lille customer can log in
-  while the Paris customer cannot.
+  with `CITY=paris` and the Paris demo overlay loads only Paris data. CI checks the stores and customer
+  accounts in both directions: each city has its own demo stores and accepts its own customer, but not the
+  other city's customer.
 - **No duplicates.** Restarting the platform never adds rows: each row has a fixed id and is inserted only
   if it does not exist yet.
 - **Changes made during a demo are kept** across restarts (orders, stock, edited articles). To get the

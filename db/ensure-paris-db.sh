@@ -12,8 +12,10 @@ export PGPASSWORD="$POSTGRES_PASSWORD"
 ensure_role() {
   role="$1"
   password="$2"
-  psql --no-psqlrc --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
-    --set=role="$role" --set=password="$password" <<'SQL'
+  # Keep the role password out of psql's process arguments.
+  DB_ROLE_PASSWORD="$password" psql --no-psqlrc --set ON_ERROR_STOP=1 \
+    --username "$POSTGRES_USER" --dbname postgres --set=role="$role" <<'SQL'
+\getenv password DB_ROLE_PASSWORD
 SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', :'role', :'password')
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role')
 \gexec

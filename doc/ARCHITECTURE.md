@@ -106,7 +106,8 @@ Trade-off of this choice:
 Moving to the dynamic selection of the course file would be a change in each service. It has not been done.
 
 The default `docker-compose.yml` starts Lille. An optional `docker-compose.paris.yml` overlay starts the Paris
-service instances and databases; `docker-compose.demo.yml` can enable Paris demo data as well. The gateway
+service instances and databases; `docker-compose.paris.demo.yml` enables Paris demo data. The separate
+`docker-compose.demo.yml` overlay enables Lille demo data. The gateway
 still routes Lille only, so the Paris services are available directly on localhost ports 8084–8086 until a
 separate frontend change adds Paris routing.
 

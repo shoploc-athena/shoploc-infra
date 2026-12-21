@@ -130,6 +130,9 @@ The PostgreSQL init scripts run only when the `db-data` volume is first created.
 Lille installation without deleting its data, start the database with the Paris overlay, then run the
 repeatable database setup script before starting the Paris services:
 
+The first command recreates the PostgreSQL container because the Paris overlay adds environment variables.
+This briefly interrupts database access for Lille services; existing data remains in the volume.
+
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.paris.yml up -d --wait db
 docker compose -f docker-compose.yml -f docker-compose.paris.yml exec -T db sh /usr/local/bin/ensure-paris-db.sh
@@ -165,8 +168,17 @@ only when using Paris demo data.
 > **Warning:** this deletes all your local data: the databases (accounts, stores, orders) and the uploaded article photos. The downloaded Docker images are kept. Use it only to start again from zero.
 
 ```bash
+docker compose down -v
+```
+
+This command resets the default Lille stack. If you have started Paris, use the Paris overlay as well:
+
+```bash
 docker compose -f docker-compose.yml -f docker-compose.paris.yml down -v
 ```
+
+The Paris overlay requires `USER_PARIS_DB_PASSWORD`, `STORE_PARIS_DB_PASSWORD` and
+`ORDER_PARIS_DB_PASSWORD` in `.env`, even when only stopping or resetting the stack.
 
 A reset is also needed to apply a change to `db/init-db.sh`, which only runs when the database volume is created.
 
@@ -210,4 +222,10 @@ npm run build
 
 ## 11. Add a city
 
-See [Gateway and cities](../README.md#gateway-and-cities) in the README. A new city needs its own service instances, three more databases in `db/init-db.sh`, and a new `server` block in the gateway configuration (`nginx.conf` in `shoploc-frontend`).
+For the optional Paris instances, follow [section 7](#7-start-the-optional-paris-services). When adding Paris
+to an existing Lille database volume, run `db/ensure-paris-db.sh` as shown there; it creates missing Paris
+roles and databases without deleting existing data.
+
+For another city, add its service instances and database credentials to Compose, add its databases to
+`db/init-db.sh`, and add a `server` block to `nginx.conf` in `shoploc-frontend`. Update the gateway and city
+documentation in the [README](../README.md#gateway-and-cities) as well.
