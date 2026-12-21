@@ -124,7 +124,7 @@ Described in the README of `order-service`.
 | `POST /api/orders` | customer | Turn the cart into one order per store; prices and totals are read from `store-service`, never from the request. Only the payment mode `ON_SITE` is accepted (`422` otherwise) |
 | `GET /api/cart`, `POST /api/cart/items`, `PUT` and `DELETE /api/cart/items/{articleId}` | customer | Read and change the cart of the customer of the token |
 
-The gateway routes both `/api/cart` and `/api/orders` to `order-service` (GLOP-183). The order screens of the front end are still a prototype and do not call this API yet.
+The gateway routes both `/api/cart` and `/api/orders` to `order-service` (GLOP-183).
 
 ## 4. Errors
 
