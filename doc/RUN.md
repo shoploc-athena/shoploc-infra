@@ -116,7 +116,7 @@ The next times, run only the `up` command.
 
 ## 6. What does not work yet
 
-- **Orders**: the cart and order API of `order-service` works, but a customer cannot place an order from the application yet: the gateway does not route `/api/cart` (GLOP-183) and the order screens of the front end are a prototype that does not call this API.
+- **Orders**: the cart and order API of `order-service` works and the gateway routes `/api/cart` and `/api/orders` (GLOP-183), but the order screens of the front end are a prototype that does not call this API, so a customer cannot place an order from the application yet.
 - **Notifications**: `notification-analytics-service` starts but does nothing yet.
 - **Paris**: only the Lille instances are deployed. The Paris demo data exists in the services but no Paris instance is started by Compose.
 
