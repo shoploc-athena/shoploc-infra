@@ -3,6 +3,7 @@
 // which limits logins to 5 per minute (GLOP-153). All passwords below are fictitious.
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { expect } = require('@playwright/test');
 
 const USER_API = process.env.USER_API || 'http://localhost:8081';
@@ -21,7 +22,7 @@ function bearer(token) {
 }
 
 function uniqueSuffix() {
-    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    return `${Date.now().toString(36)}${crypto.randomBytes(4).toString('hex')}`;
 }
 
 async function login(request, email, password) {
