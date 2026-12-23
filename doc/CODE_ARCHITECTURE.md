@@ -42,12 +42,12 @@ flowchart TD
 
 | Package | Content |
 |---|---|
-| `controller` | `AuthController` (login), `UserController` (merchant sign-up, list and detail of merchant requests), `MerchantDecisionController` (accept, reject requests) |
-| `service` | `AuthService`, `MerchantService`, `MerchantDecisionService`, `AssociationInitializationService` (creates the first administrator account at start-up) |
+| `controller` | `AuthController` (login), `UserController` (merchant sign-up, list and detail of merchant requests), `MerchantDecisionController` (accept, reject requests), `PasswordController` (password change) |
+| `service` | `AuthService` (login and password change), `MerchantService`, `MerchantDecisionService`, `AssociationInitializationService` (creates the first administrator account at start-up) |
 | `repository` | Spring Data interfaces: `AppUserRepository`, `MerchantRequestRepository`, `UserPermissionRepository` |
 | `entity` | `AppUser`, `MerchantRequest`, `UserPermission` and the enums `UserRole`, `UserStatus`, `PermissionType`, `MerchantRequestStatus` |
 | `dto` | Objects exchanged with the API, so the entities are never exposed |
-| `security` | `JwtService`: builds and signs the token |
+| `security` | `JwtService`: builds and signs the token; `PasswordChangeRequiredFilter`: a token with the claim `pwd_change_required` only gives access to the password change |
 | `config` | `SecurityConfig`, `OpenApiConfig`, `ShoplocProperties`, start-up runner |
 | `exception` | Business exceptions and `ApiExceptionHandler` (maps them to `application/problem+json`) |
 | `validation` | `@PasswordUtf8Size`: limits the password size in bytes |
@@ -168,6 +168,7 @@ flowchart TD
 ```
 
 - `app/` holds what is shared: the Redux store, `apiClient.js` (the only place that calls `fetch`, adds the token and handles `401`), the navigation and the modal dialog.
+- `features/auth` also holds the password change page and the guard that keeps a session with a restricted token on it. `features/stores` holds the store profile, the address suggestions, the map and the opening hours editor.
 - `features/<name>/` holds the pages (`.jsx`), the Redux slice (`…Slice.js`), the API calls (`…Api.js`) and the helpers of one business area.
 - Tests are next to the code they test; `test/` holds the shared setup and the accessibility check.
 - Code under `features/` depends on `app/`, and on another feature only when needed (`merchantRequests` reads the session from `auth`).

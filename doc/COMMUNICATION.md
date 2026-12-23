@@ -39,10 +39,12 @@ Dashed arrows are designed but not implemented yet.
 `user-service` issues a token at `POST /api/users/auth/login`:
 
 - signed with **HS256** using a secret shared by the services (`JWT_SECRET`, at least 32 bytes, never committed);
-- claims: `sub` (user id), `city`, `role`, `permissions`, `iat`, `exp` (15 minutes by default);
+- claims: `sub` (user id), `city`, `role`, `permissions`, `iat`, `exp` (15 minutes by default), and `pwd_change_required` (only when the user must change the password, see below);
 - `user-service` and `store-service` verify the signature and the expiry **locally**, with no call to another service, and refuse (`401`) a token that is missing, expired, modified or issued for another city.
 
 `order-service` makes the same local check, compares the `city` claim with `CITY`, and requires the role `CUSTOMER` on the cart and order routes. `notification-analytics-service` has no security layer yet, so it verifies nothing today.
+
+**Password change at first login.** A password chosen by someone else only works for the first login. Today this concerns the association account created at start-up (and the association accounts that existed before migration `V3`). The login answer then contains `passwordChangeRequired: true` and a token with the claim `pwd_change_required`. `user-service` accepts this token only on `POST /api/users/me/password`: every other call gets `403` `PASSWORD_CHANGE_REQUIRED`. The password call answers `200` with a new, normal token, so the user does not log in again. `store-service` and `order-service` do not read this claim: they treat the restricted token like any other valid token.
 
 **Sequence on `develop`: login, then a merchant changes a stock.** The answers go back through the gateway (not drawn).
 
@@ -64,7 +66,7 @@ sequenceDiagram
     else account pending or disabled
         US-->>M: 403 ACCOUNT_PENDING or ACCOUNT_DISABLED
     else account active
-        US-->>M: 200 accessToken (JWT HS256 with sub, city, role, permissions, exp)
+        US-->>M: 200 accessToken and passwordChangeRequired (JWT HS256 with sub, city, role, permissions, exp)
     end
     M->>GW: PUT /api/stores/{storeId}/articles/{articleId}/stock<br/>Authorization: Bearer JWT, body {availableQuantity, version}
     GW->>SS: same request
@@ -83,6 +85,7 @@ sequenceDiagram
 ### City
 
 - The gateway chooses the service instance from the host name and sends an `X-City` header (it replaces any `X-City` sent by the client).
+- **Login rate limit:** nginx accepts 5 requests per minute for each client address on `POST /api/users/auth/login`, with a burst of 5. The first 6 quick attempts pass; the next ones receive `429` from the gateway and `user-service` is not called. The front end shows "Trop de tentatives de connexion. Veuillez réessayer dans une minute.". The limit does not apply to the other routes.
 - **No service reads `X-City` today.** Each instance knows its city through the `CITY` variable and refuses tokens whose `city` claim is different. The header is kept for later use.
 - Each city has its own service instances (see [ARCHITECTURE.md](ARCHITECTURE.md), section 3).
 
@@ -95,7 +98,8 @@ Each service describes its API with OpenAPI. When a service runs, its documentat
 | Method and path | Access | Purpose |
 |---|---|---|
 | `POST /api/users/merchants` | public | Merchant registration (creates a pending request) |
-| `POST /api/users/auth/login` | public | Login, returns the JWT |
+| `POST /api/users/auth/login` | public | Login, returns the JWT and `passwordChangeRequired` |
+| `POST /api/users/me/password` | logged-in user (also with the restricted token) | Change the password (`currentPassword`, `newPassword`); returns a new token |
 | `GET /api/users/merchant-requests` | `VALIDATE_MERCHANTS` | List requests (filter by status, paginated) |
 | `GET /api/users/merchant-requests/{id}` | `VALIDATE_MERCHANTS` | Request detail |
 | `POST /api/users/merchant-requests/{id}/accept` | `VALIDATE_MERCHANTS` | Accept: the merchant account becomes active |
@@ -108,6 +112,8 @@ Each service describes its API with OpenAPI. When a service runs, its documentat
 | `GET /api/products` | public | Paginated catalogue of published articles of active stores |
 | `GET /api/stores/{id}` | public | Public page of a store |
 | `GET /api/articles/{articleId}/images/{imageId}` | public | Download an article image |
+| `GET /api/stores/{id}/opening-hours` | public | Opening hours of a store (the whole week) |
+| `PUT /api/stores/{id}/opening-hours` | merchant (owner) | Replace the whole week (at most 4 ranges per day, 28 per week) |
 | `POST /api/stores`, `GET /api/stores/mine`, `PUT /api/stores/{id}` | merchant (owner) | Create, read and update the store profile |
 | `POST`, `PUT`, `GET /api/stores/{storeId}/articles…` | merchant (owner) | Manage articles |
 | `GET`, `PUT /api/stores/{storeId}/articles/{articleId}/stock` | read: public, write: owner | Read and set the stock |
@@ -143,9 +149,9 @@ The gateway routes both `/api/cart` and `/api/orders` to `order-service` (GLOP-1
 
 | Status | Meaning | Examples of `code` |
 |---|---|---|
-| `400` | Invalid request | `VALIDATION_ERROR` (with the list of fields), `INVALID_BODY` |
+| `400` | Invalid request | `VALIDATION_ERROR` (with the list of fields), `INVALID_BODY`, `INVALID_CURRENT_PASSWORD`, `PASSWORD_UNCHANGED` |
 | `401` | No valid token or key | `UNAUTHORIZED` |
-| `403` | Not allowed | `FORBIDDEN`, `ACCOUNT_PENDING`, `ACCOUNT_DISABLED` |
+| `403` | Not allowed | `FORBIDDEN`, `ACCOUNT_PENDING`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_REQUIRED` |
 | `404` | Not found | `STORE_NOT_FOUND`, `ARTICLE_NOT_FOUND`, `MERCHANT_REQUEST_NOT_FOUND` |
 | `409` | Conflict with the current state | `EMAIL_ALREADY_EXISTS`, `STALE_STORE_VERSION`, `STALE_ARTICLE_VERSION`, `INSUFFICIENT_STOCK`, `CONCURRENT_UPDATE` |
 | `413`, `415` | Image too large, wrong type | `IMAGE_TOO_LARGE`, `UNSUPPORTED_IMAGE_TYPE` |
@@ -229,4 +235,5 @@ The browser client (`shoploc-frontend`) attaches the token to `/api` calls, disa
 - `notification-analytics-service` verifies no token.
 - The internal key is a shared secret: whoever has it can reserve and release stock. Rotating it means restarting both services.
 - The `X-City` header is sent by the gateway but not used by the services.
+- The login limit counts the address seen by nginx and counts successful logins too; behind Docker Desktop or a shared proxy, users may share one address.
 - The service ports are published by Compose, so the gateway can be bypassed locally.

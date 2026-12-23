@@ -54,7 +54,7 @@ flowchart LR
     US --> DBU
     SS --> DBS
     OS --> DBO
-    OS -.->|"planned: reserve stock<br/>/internal + X-Internal-Api-Key"| SS
+    OS -->|"reserve and release stock<br/>/internal + X-Internal-Api-Key"| SS
     OS -.->|"planned: loyalty points"| US
     OS -.->|"planned: notifications"| NS
     classDef partial stroke-dasharray: 5 5
@@ -63,11 +63,11 @@ flowchart LR
 
 | Service | Responsibility | Owns | State on `develop` |
 |---|---|---|---|
-| `user-service` | Accounts, JWT authentication, roles and permissions, merchant registration and its validation by the association, first association account | `user_<city>` database | Implemented: registration, login, merchant request list/detail/accept/reject |
-| `store-service` | Stores, articles (products and services), stock, article images, public catalogue, favourites | `store_<city>` database, image volume | Implemented: store profile, articles, stock, images, public catalogue, demo data, internal stock reservation API. Favourites: not yet |
+| `user-service` | Accounts, JWT authentication, roles and permissions, merchant registration and its validation by the association, first association account, password change | `user_<city>` database | Implemented: registration, login, password change (required at the first login of the association account), merchant request list/detail/accept/reject |
+| `store-service` | Stores, articles (products and services), stock, article images, public catalogue, favourites | `store_<city>` database, image volume | Implemented: store profile, opening hours, articles, stock, images, public catalogue, demo data, internal stock reservation API. Favourites: not yet |
 | `order-service` | Carts, click & collect orders, payment, pick-up, payouts | `order_<city>` database | Implemented: cart, creation of one order per store with the stock reserved in `store-service`, JWT check. Only payment at the store (`ON_SITE`) is accepted. Online payment, preparation, pick-up and payouts: not yet |
 | `notification-analytics-service` | Notifications and statistics | none yet | **Skeleton**: Spring Boot project with the health endpoint |
-| `shoploc-frontend` | React application (PWA) and nginx gateway | none | Implemented: login, merchant registration, association review screens and admin area, merchant store profile and articles, public catalogue |
+| `shoploc-frontend` | React application (PWA) and nginx gateway | none | Implemented: login and password change, merchant registration, association review screens and admin area, merchant store profile (address suggestions, map, opening hours) and articles (stock, image upload), public catalogue |
 | `shoploc-infra` | Docker Compose, database initialisation, end-to-end tests, documentation | none | Implemented |
 
 Not built: `partner-mock`, Stripe integration, Grafana.
@@ -85,7 +85,7 @@ The nginx of the frontend container is the entry point **for browsers**. It deci
 | `/api/cart`, `/api/orders` | `order-service` |
 | `/internal` | not routed: service-to-service calls only |
 
-An unknown host gets a 404 and never reaches a service. Services do not read the `X-City` header: `user-service`, `store-service` and `order-service` check the `city` claim of the JWT against their own `CITY` (see below), while `notification-analytics-service` does not verify tokens yet.
+An unknown host gets a 404 and never reaches a service. The login route (`POST /api/users/auth/login`) is limited by nginx to 5 attempts per minute for each client address, with a burst of 5: the first 6 quick attempts pass, the next ones get a `429` without calling `user-service` (GLOP-153). The other routes are not limited. nginx counts the address it sees, so on Docker Desktop all browsers of the machine may share one address. Services do not read the `X-City` header: `user-service`, `store-service` and `order-service` check the `city` claim of the JWT against their own `CITY` (see below), while `notification-analytics-service` does not verify tokens yet.
 
 **The gateway is not the only way in with the current Compose file.** For local development and debugging, `docker-compose.yml` also publishes the port of every service on the host: `8080` (`store-service`), `8081` (`user-service`), `8082` (`order-service`), `8083` (`notification-analytics-service`), next to `3000` for the frontend. A caller on the host can therefore reach a service without nginx, including the `/internal` routes of `store-service`, which are protected only by the `X-Internal-Api-Key` header. In a deployment, only the frontend port should be published (see the known limits).
 
@@ -155,7 +155,7 @@ The file was written on 18 October 2026. Since then:
 - **Cities**: one instance of each service per city, instead of one instance selecting the database dynamically (see section 3).
 - Integration tests with a database use **Testcontainers** (a throwaway PostgreSQL), which the file had set aside. End-to-end tests run on the Compose stack with Playwright (the file said the choice was still to be confirmed).
 - `docker-compose.yml` now starts the database, `user-service`, `store-service`, `order-service`, `notification-analytics-service` and the frontend, from the images published on GHCR (the file describes `store-service` and the frontend only, built from neighbouring repositories).
-- The gateway routes `/api/users`, `/api/stores`, `/api/articles`, `/api/products`, `/api/cart` and `/api/orders`, and sets the city from the host name.
+- The gateway routes `/api/users`, `/api/stores`, `/api/articles`, `/api/products`, `/api/cart` and `/api/orders`, and sets the city from the host name. It limits login attempts (5 per minute per address, burst 5, then `429`).
 - Service-to-service calls use an internal API key, not described in the file.
 - Not done yet: `partner-mock`, Stripe, Grafana, asynchronous events, the order → user and order → notification calls.
 

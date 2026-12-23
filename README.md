@@ -122,6 +122,7 @@ The front end container runs nginx, which is the single entry point. Each city h
 
 - The city is deduced from the host name (`lille.shoploc.local`) and sent to the services in the `X-City` header. An `X-City` header sent by the browser is overwritten, so it is never forwarded.
 - An unknown host receives a 404 from nginx and no service is called.
+- Login attempts (`POST /api/users/auth/login`) are limited to 5 per minute for each client address, with a burst of 5. After the 6th quick attempt, nginx answers `429` and `user-service` is not called. Other routes are not limited. Wait one minute before trying again.
 - Paris service instances are available through the optional `docker-compose.paris.yml` overlay. Paris gateway routing is not included and remains a separate frontend change.
 
 ## Databases
@@ -201,6 +202,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability. The repository is moni
 |---|---|
 | Docker Compose with all services, health checks and memory limits | Done |
 | Gateway with city header (Lille) | Done |
+| Login rate limit at the gateway | Done (GLOP-153) |
 | One database per service instance (Lille) | Done |
 | End-to-end tests in CI | Done |
 | Security scanning | Done |
