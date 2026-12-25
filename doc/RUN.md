@@ -95,7 +95,7 @@ The last line brings you back to the root of the repository, where the `docker c
 
 With the platform started as in section 2, the catalogue only contains the two sample articles loaded by the `dev` profile (a baguette and a goat cheese). To fill it with ready-made accounts, stores and articles, use the demo data (section 5) instead of the scenario below.
 
-1. Open http://lille.shoploc.local:3000 and log in with `ASSOCIATION_ADMIN_EMAIL` and `ASSOCIATION_ADMIN_PASSWORD` from your `.env`. This account is created by `user-service` at the first start.
+1. Open http://lille.shoploc.local:3000 and log in with `ASSOCIATION_ADMIN_EMAIL` and `ASSOCIATION_ADMIN_PASSWORD` from your `.env`. This account is created by `user-service` at the first start. Its first login asks you to choose a new password (12 to 72 characters, different from the one in `.env`); once it is changed, you arrive in the association area and the password of `.env` no longer works.
 2. In another browser window, register as a merchant with the merchant sign-up form. The request stays pending.
 3. Back in the association account, open the merchant requests and accept it. The merchant can now log in, create their store and add articles.
 4. The public catalogue shows the published articles of active stores, together with the two sample articles.
@@ -215,6 +215,7 @@ npm run build
 | Services answer 401 on login or API calls after a change of `JWT_SECRET` | Tokens signed with the old secret are rejected | Log in again |
 | `store-service` answers 401 to internal calls | `INTERNAL_API_KEY` empty, or different between `store-service` and `order-service` | Use the same value for both |
 | Login with the association account fails after you changed `ASSOCIATION_ADMIN_*` in `.env` | The account was created at the first start and is not updated | Use the original values, or reset the local data (section 8: it deletes all your local data) |
+| Login with the association account fails with the password of `.env`, although it worked before | The password had to be changed at the first login, so the one of `.env` is no longer valid | Use the new password, or reset the local data (section 8: it deletes all your local data) |
 | Permission errors on article photos in the `store-service` logs | The volume was created with other rights | Reset the local data (section 8: it deletes all your local data), then start again |
 | Very slow start on Apple Silicon | The images run through emulation | Wait, or allow more memory and CPUs to Docker Desktop |
 | Demo accounts do not exist, or the catalogue mixes demo and sample products | The platform was started without the demo overlay, or on an old database | Start the demo as described in section 5 (the first start deletes all your local data) |
