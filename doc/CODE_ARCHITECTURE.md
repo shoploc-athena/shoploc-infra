@@ -135,7 +135,7 @@ flowchart TD
 | `dto` | Request and response bodies, validated with Jakarta Validation |
 | `client` | `StoreServiceClient`: stores, published articles and prices, stock reservation and release |
 | `exception` | Business exceptions and `ApiExceptionHandler` (maps them to `application/problem+json`) |
-| `security` | `ProblemJsonHandlers`: JSON answers to `401` and `403` |
+| `security` | `ProblemJsonHandlers`: JSON answers to `401` and `403`; `PasswordChangeRequiredFilter`: refuses a token with the claim `pwd_change_required` (`403`, see [COMMUNICATION.md](COMMUNICATION.md), section 2) |
 | `config` | `SecurityConfig`, `OpenApiConfig`, `ShoplocProperties`, `StoreServiceClientConfig` (HTTP client and its timeout), `ApplicationConfig` (clock and settings) |
 
 **Rules of the layers**, checked by `LayeredArchitectureTest` (ArchUnit) on every build: calls go one way only, controller → service → repository or client, so a controller never calls a repository. `@Transactional` is on the service layer only, and no transaction is open during a call to `store-service`. Dependencies are injected through the constructor.
