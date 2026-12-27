@@ -20,7 +20,7 @@ Related documents: [ARCHITECTURE.md](ARCHITECTURE.md), [CODE_ARCHITECTURE.md](CO
 
 ### ADR-06: One service instance per city, selected with `CITY`
 
-- **Status**: implemented for Lille. No Paris instance runs yet. This is a deviation from the course file (1.3).
+- **Status**: implemented. Lille runs by default; the Paris instances are optional (`docker-compose.paris.yml`, GLOP-114) and the gateway does not route Paris yet. This is a deviation from the course file (1.3).
 - **Context**: ShopLoc serves several cities, and the data of a city must never be visible from another city. The course file plans one instance of each service that selects the database of the city in a servlet filter, before the controllers.
 - **Options considered**:
   1. One instance of each service that selects the database dynamically from the city (course file). Limit: a dynamic data source in every service, and each instance holds the credentials of the databases of every city.
