@@ -183,6 +183,14 @@ npm test
 
 The tests check the catalogue in the browser, the routing of each API prefix and the 404 for unknown hosts. They also run in the CI of this repository.
 
+The cart and order tests need the demo data, because the demo customer is the only customer account. With the platform started with the demo data ([doc/RUN.md](doc/RUN.md), section 5), run `npm run test:demo` in `e2e`. Through the gateway, they check that:
+
+- a cart of two stores gives one order per store, at the catalogue prices, with the stock reserved and the cart emptied;
+- an article out of stock refuses the whole checkout: the stock already reserved for the other store is released, and no checkout or order is saved;
+- the cart and order routes answer 401 without a valid token.
+
+They count the saved orders with `docker compose exec`, so run them from this repository, on the platform started from it. The CI runs them after restarting the platform with the demo data. The failures of the release that the platform cannot provoke (a release that fails, a reservation that arrives after the release) are not covered and remain open in GLOP-99.
+
 ## Branching and commits
 
 - `main`: stable, protected, changes only through pull requests.
@@ -205,6 +213,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability. The repository is moni
 | Login rate limit at the gateway | Done (GLOP-153) |
 | One database per service instance (Lille) | Done |
 | End-to-end tests in CI | Done |
+| End-to-end tests of the cart and the orders, on the demo data | Done (GLOP-189) |
 | Security scanning | Done |
 | Demo data (Lille complete, Paris minimal) | Done |
 | Paris services via optional Compose overlay | Done; gateway routing is separate |
