@@ -107,9 +107,9 @@ Grid: clear diagrams, alternatives really explored, honest justifications.
 | `partner-mock`, Stripe integration, Grafana | Deferred: not built | [ARCHITECTURE.md, section 2](ARCHITECTURE.md#2-services-and-their-state) |
 | Message broker, circuit breaker, network retry | Deferred | [ADR-08](ADR.md#adr-08-synchronous-rest-rather-than-a-message-broker), [ADR-15](ADR.md#adr-15-timeout-and-compensation-on-the-order--store-call-no-circuit-breaker-yet) |
 
-## 5. Changes after 18 December 2026
+## 5. Changes since the MVP of 18 December 2026
 
-The grid sets the date of the MVP to 18 December 2026, without a time. The table lists the pull requests merged into `develop` from that day on (Paris time). **Whether the teachers take them into account is not confirmed yet**: it has to be asked to them.
+The project goes on after the MVP. The table lists the pull requests merged into `develop` since 18 December 2026 (Paris time); section 1 gives the resulting versions.
 
 | Merged | Repository | Pull request |
 |---|---|---|
