@@ -114,6 +114,8 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait
 
 The next times, run only the `up` command.
 
+To check the cart and the orders of the demo customer through the gateway, run `npm run test:demo` in `e2e` (see the README, section "End-to-end tests").
+
 ## 6. What does not work yet
 
 - **Orders**: the cart and order API of `order-service` works and the gateway routes `/api/cart` and `/api/orders` (GLOP-183), but the order screens of the front end are a prototype that does not call this API, so a customer cannot place an order from the application yet.

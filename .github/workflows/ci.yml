@@ -111,6 +111,10 @@ jobs:
           [ "$(login client.lille@shoploc.example)" = 200 ] || { echo "Lille demo customer cannot log in"; exit 1; }
           [ "$(login client.paris@shoploc.example)" = 401 ] || { echo "Paris account exists in Lille"; exit 1; }
 
+      - name: Run the cart and order tests on the demo data
+        working-directory: e2e
+        run: npm run test:demo
+
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs
