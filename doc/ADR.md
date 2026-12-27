@@ -71,16 +71,16 @@ Related documents: [ARCHITECTURE.md](ARCHITECTURE.md), [CODE_ARCHITECTURE.md](CO
 
 ### ADR-10: Layered architecture for all services
 
-- **Status**: layers in `user-service` and `order-service`. `store-service` is still organised by features; its conversion to layers is planned after the MVP (GLOP-180).
-- **Context**: the course file does not describe a hexagonal architecture: it assumes a servlet filter, then a controller, and Spring Data JPA. The backend services were written by different people, so two styles coexist.
+- **Status**: applied: layers in `user-service`, `order-service` and, since GLOP-180, `store-service`. `notification-analytics-service` has no business code yet.
+- **Context**: the course file does not describe a hexagonal architecture: it assumes a servlet filter, then a controller, and Spring Data JPA. The backend services were written by different people, so two styles coexisted until GLOP-180.
 - **Options considered**:
   1. Layers: `controller` → `service` → `repository`.
-  2. Features (packages by business area), used in `store-service` and the front end. Limit: shared classes (security, exceptions) sit outside the features, and the organisation differs from the other services.
+  2. Features (packages by business area), used in `store-service` before GLOP-180 and still used in the front end. Limit: shared classes (security, exceptions) sit outside the features, and the organisation differed from the other services.
   3. Hexagonal architecture (ports and adapters), considered for `order-service` in a first version of GLOP-98. Set aside on 14 December 2026 to stay consistent with the course file and the other services (GLOP-171). The services are small, and its extra interfaces would have cost more time than they bring.
-- **Decision**: layers, the target for all services.
+- **Decision**: layers for all the backend services. The front end keeps features (see [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md), section 5).
 - **Justification**: consistent with the course file and with `user-service`; simple to learn; a class is easy to find by its role; fits small services with few business concepts; the team prefers it.
-- **Consequences**: until GLOP-180, two styles remain in the backend: converting `store-service` means moving about sixty files of a working service, which is risky and adds no feature. In `order-service`, guard rails keep the layers: a controller never calls a repository, `@Transactional` is on the service layer only, and `LayeredArchitectureTest` (ArchUnit) checks the direction of the calls on every build.
-- **Details**: [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md), sections 1, 4, 6 and 7.
+- **Consequences**: `store-service` was converted in GLOP-180, after the MVP, in four small pull requests (images, catalogue, entities with repositories and DTOs, services with controllers). Each one only moved classes and changed imports, and was built and tested before the merge. The cost was moving 48 classes of a working service and changing the imports of many other files, with no new feature. In `store-service`, `ApiExceptionHandler` is in `controller` and not in `exception` as in the two other services: it handles the exceptions of the controllers and refers to them, so in `exception` it would create a cycle (`controller` → `service` → `exception` → `controller`). Guard rails: in `order-service`, a controller never calls a repository, `@Transactional` is on the service layer only, and `LayeredArchitectureTest` (ArchUnit) checks the direction of the calls on every build. `user-service` and `store-service` have no such test: their layers are kept by review only, and the absence of cycles in `store-service` was checked once, at the end of GLOP-180.
+- **Details**: [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md), sections 1, 3, 4, 6 and 7.
 
 ### ADR-11: No e-mail in the MVP
 
