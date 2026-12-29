@@ -37,7 +37,7 @@ data and must never be used anywhere else.
 | Lille | Merchant | `librairie.lille@shoploc.example` | Librairie du Beffroi |
 | Paris | Customer | `client.paris@shoploc.example` | |
 | Paris | Merchant | `commercant.paris@shoploc.example` | Torréfaction du Canal |
-| Lille | Association | `ASSOCIATION_ADMIN_EMAIL` of `.env` | Password: `ASSOCIATION_ADMIN_PASSWORD` of `.env` |
+| Lille | Association | `ASSOCIATION_ADMIN_EMAIL` of `.env` | Password: `ASSOCIATION_ADMIN_PASSWORD` of `.env`, to be changed at the first login (12 to 72 characters) |
 
 Every demo account is active and its email is already verified. The people and businesses are fictitious:
 there is no real personal data.

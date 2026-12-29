@@ -61,6 +61,7 @@ erDiagram
         string role
         string status
         boolean email_verified
+        boolean password_change_required
         string license_plate
         timestamptz created_at
         timestamptz updated_at
@@ -91,7 +92,8 @@ erDiagram
 - `user_permission`: one row per permission granted to a user (for example `VALIDATE_MERCHANTS`). `(user_id, permission)` is unique and nobody can grant a permission to themselves. `granted_by` and `reviewed_by` also point to `app_user`.
 - `merchant_request`: the registration request of a merchant, with its status (`PENDING`, `ACCEPTED`, `REFUSED`), the reason of a refusal and who reviewed it.
 - Passwords are stored as hashes only. The email is stored lowercased and is unique.
-- Migrations: `V1` creates the tables, `V2` aligns `user_permission` and `merchant_request` with the data model (UUID keys, `version`, `ON DELETE SET NULL` for the reviewer).
+- `password_change_required`: `true` when the password was chosen by someone else and must be changed at the first login. It is set for the association account created at start-up, and migration `V3` sets it for the association accounts that already existed. It goes back to `false` when the user changes the password. Customers and merchants choose their own password, so it stays `false` for them.
+- Migrations: `V1` creates the tables, `V2` aligns `user_permission` and `merchant_request` with the data model (UUID keys, `version`, `ON DELETE SET NULL` for the reviewer), `V3` adds `password_change_required`.
 - Not implemented yet: loyalty points and VFP status.
 
 ## 5. store-service (`store_<city>`)
@@ -170,6 +172,7 @@ erDiagram
 - `article`: a product or a service (`type`), priced in cents, unique by name within a store, visible in the public catalogue only when `published` and when its store is `ACTIVE`.
 - `stock`: only for products. `available_quantity` and `reserved_quantity` are never negative (`CHECK`). Concurrent writes are detected with `version`.
 - `stock_reservation`: the quantity of an article reserved for an order (`RESERVED`, `CONSUMED`, `RELEASED`). `order_id` is the id of an order of `order-service` (no foreign key). `(order_id, article_id)` is unique, which makes replaying a reservation harmless (idempotence).
+- `store_opening_hours`: the usual week of a store, one row per range (`day_of_week` from 1 = Monday to 7). A day has at most 4 ranges and a week at most 28, a range closes after it opens (`CHECK`) and two ranges of a day do not overlap. The API replaces the whole week in one transaction. `store_exceptional_hours` exists in the schema, but no API uses it yet.
 - `article_image`: the metadata of an image (name, type, size). The file itself is in the `IMAGES_DIR` folder (a Docker volume), not in the database.
 - Migrations: `V1` creates the tables, `V2` switches timestamps to `TIMESTAMPTZ`, `V3` adds `article_image`, `V4` makes the owner unique, `V5` drops the legacy `product` table.
 - **Demo data**: with the Spring profile `demo`, repeatable migrations (`db/demo/<city>/R__demo_<city>.sql`) load fictitious stores and articles. They use `ON CONFLICT DO NOTHING` and refuse to run in another city.
