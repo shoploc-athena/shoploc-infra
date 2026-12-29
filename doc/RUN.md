@@ -73,13 +73,13 @@ Compose starts `db` before the Lille services; each Lille Java service waits for
 
 ### Which version is running
 
-The images use the moving tag `develop`. Docker keeps the copy it already has until you run `docker compose pull`, so the image on your machine can be older than the one in the registry. `docker compose images` lists the tags in use, but not the commit. To see the commit an image was built from, read its revision label:
+The images use the moving tag `develop`. `docker compose pull` moves the local tag to the newest image, but a container that is already running keeps the image it was created from until `docker compose up -d` recreates it. So the tag does not tell which version is running: read the revision (the commit) from the container.
 
 ```bash
-docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' ghcr.io/shoploc-athena/store-service:develop
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' $(docker compose ps -q store-service-lille)
 ```
 
-Do the same for each image: `store-service`, `user-service`, `order-service`, `notification-analytics-service` and `shoploc-frontend`. The CI of each service also publishes an image tagged `sha-<commit>` for the same commit.
+Do the same for `user-service-lille`, `order-service-lille`, `notification-analytics-service` and `frontend` (add the same `-f` files as for the other commands if you use an overlay). To see the commit of an image that you have just pulled, inspect the image instead: `docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' ghcr.io/shoploc-athena/store-service:develop`. The CI of each service also publishes an image tagged `sha-<commit>` for the same commit.
 
 ## 3. Check that it works
 
@@ -137,7 +137,7 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait
 
 The next times, run only the `up` command.
 
-Do not switch between the normal and demo modes on the same volume without resetting it first.
+Do not go back from the demo mode to the normal mode on the same volume without resetting it first: Flyway refuses to start (see "Problems and solutions"). The other way round, the catalogue mixes sample and demo products (same table).
 
 To check the cart and the orders of the demo customer through the gateway, run `npm run test:demo` in `e2e` (see the README, section "End-to-end tests").
 
@@ -191,7 +191,7 @@ When using the Lille demo overlay, add `-f docker-compose.yml -f docker-compose.
 To manage both cities, also include `-f docker-compose.paris.yml`; add `-f docker-compose.paris.demo.yml`
 only when using Paris demo data.
 
-To run a test without losing your usual data, stop the platform with `docker compose stop` (do not add `-v`).
+To run a test without losing your usual data, stop the platform with `docker compose stop` (do not add `-v`). This also frees the host ports for `tests/paris-stack.test.sh`: it starts its own Compose project (`shoploc-paris-stack-test`) with its own containers and volumes, publishes the same host ports as the platform, and deletes only its own project when it ends.
 
 **Reset everything**
 
@@ -244,7 +244,7 @@ npm run build
 | A service stays `unhealthy` or restarts | Configuration or database error | `docker compose logs <service>` and read the last error |
 | Services answer 401 on login or API calls after a change of `JWT_SECRET` | Tokens signed with the old secret are rejected | Log in again |
 | `store-service` answers 401 to internal calls | `INTERNAL_API_KEY` empty, or different between `store-service` and `order-service` | Use the same value for both |
-| Flyway reports `Detected applied migration not resolved locally` | The database contains demo data but the platform was started without `docker-compose.demo.yml`, or the reverse | Restart with the same `-f` files as before, or reset with `down -v` (this deletes all local data) |
+| Flyway reports `Detected applied migration not resolved locally` | The database already holds the demo data (an earlier start used `docker-compose.demo.yml`), but this start is without `docker-compose.demo.yml` | Restart with the same `-f` files as before, or reset with `down -v` (this deletes all local data) |
 | Login with the association account fails after you changed `ASSOCIATION_ADMIN_*` in `.env` | The account was created at the first start and is not updated | Use the original values, or reset the local data (section 8: it deletes all your local data) |
 | Login with the association account fails with the password of `.env`, although it worked before | The password had to be changed at the first login, so the one of `.env` is no longer valid | Use the new password, or reset the local data (section 8: it deletes all your local data) |
 | Permission errors on article photos in the `store-service` logs | The volume was created with other rights | Reset the local data (section 8: it deletes all your local data), then start again |
