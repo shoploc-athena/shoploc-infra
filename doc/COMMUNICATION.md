@@ -243,8 +243,10 @@ The check is intentionally limited to the consumed contract, not a general compa
 
 Both repositories run the tests through Maven in CI. The separate order-service `contracts` job checks out
 store-service `develop`, regenerates its export and passes it to the consumer tests with `-DstoreServiceContract`.
-An unreadable supplied export fails instead of falling back to the baseline. Merge the provider GLOP-194
-change first, then the consumer change, then this documentation. The baseline must only be regenerated after
+An unreadable supplied export fails instead of falling back to the baseline.
+The cross-repository comparison runs in the order-service CI only: an incompatible change that passes
+store-service's own provider tests can be merged there and is detected at the next order-service run.
+The baseline must only be regenerated after
 reviewing an intentional contract change with both services.
 
 ## 6. Resilience
