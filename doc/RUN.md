@@ -58,6 +58,29 @@ docker compose up -d --wait
 
 `--wait` makes the command wait until every container is healthy. The first start takes a few minutes: the databases are created, then each service applies its migrations.
 
+### Services, ports and start order
+
+| Service | Role | Host port (Lille / Paris overlay) | Health URL |
+|---|---|---|---|
+| `db` | PostgreSQL: one database per service and per city (`user_<city>`, `store_<city>`, `order_<city>`). | Not published | Compose checks readiness with `pg_isready` inside the container |
+| `store-service-lille` / `store-service-paris` | Stores, articles, stock, images and the public catalogue; reserves the stock asked by `order-service`. | 8080 / 8084 | `http://localhost:8080/actuator/health` / `http://localhost:8084/actuator/health` |
+| `user-service-lille` / `user-service-paris` | Accounts and login (JWT), merchant registration and its validation by the association. | 8081 / 8085 | `http://localhost:8081/actuator/health` / `http://localhost:8085/actuator/health` |
+| `order-service-lille` / `order-service-paris` | Cart and orders (one order per store, paid at the store). | 8082 / 8086 | `http://localhost:8082/actuator/health` / `http://localhost:8086/actuator/health` |
+| `notification-analytics-service` | Notifications and statistics: a skeleton, only the health endpoint for now. | 8083 / — | `http://localhost:8083/actuator/health` |
+| `frontend` | React web application and nginx gateway: it sends each `/api/...` call to the services of the city given by the host name. | 3000 by default (`FRONTEND_PORT`) / unchanged | No healthcheck |
+
+Compose starts `db` before the Lille services; each Lille Java service waits for `db` to be healthy. The notification service has no `depends_on` entry. The frontend waits for the Lille store, user and order services to be healthy. With the Paris overlay, each Paris service waits for a healthy `db`, and `order-service-paris` also waits for `store-service-paris` to be healthy. These dependencies determine the start order; `docker compose up -d --wait` waits on the configured healthchecks as services start.
+
+### Which version is running
+
+The images use the moving tag `develop`. `docker compose pull` moves the local tag to the newest image, but a container that is already running keeps the image it was created from until `docker compose up -d` recreates it. So the tag does not tell which version is running: read the revision (the commit) from the container.
+
+```bash
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' $(docker compose ps -q store-service-lille)
+```
+
+Do the same for `user-service-lille`, `order-service-lille`, `notification-analytics-service` and `frontend` (add the same `-f` files as for the other commands if you use an overlay). To see the commit of an image that you have just pulled, inspect the image instead: `docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' ghcr.io/shoploc-athena/store-service:develop`. The CI of each service also publishes an image tagged `sha-<commit>` for the same commit.
+
 ## 3. Check that it works
 
 ```bash
@@ -114,6 +137,8 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --wait
 
 The next times, run only the `up` command.
 
+Do not go back from the demo mode to the normal mode on the same volume without resetting it first: Flyway refuses to start (see "Problems and solutions"). The other way round, the catalogue mixes sample and demo products (same table).
+
 To check the cart and the orders of the demo customer through the gateway, run `npm run test:demo` in `e2e` (see the README, section "End-to-end tests").
 
 ## 6. What does not work yet
@@ -158,12 +183,15 @@ change is delivered.
 |---|---|
 | See the logs of a service | `docker compose logs -f store-service-lille` (`Ctrl+C` to leave) |
 | Restart a service | `docker compose restart store-service-lille` |
+| Stop the platform temporarily, keeping its containers and data | `docker compose stop` |
 | Stop the platform, keep the data | `docker compose down` |
 | Update to the latest images | `docker compose pull` then `docker compose up -d --wait` |
 
 When using the Lille demo overlay, add `-f docker-compose.yml -f docker-compose.demo.yml` to these commands.
 To manage both cities, also include `-f docker-compose.paris.yml`; add `-f docker-compose.paris.demo.yml`
 only when using Paris demo data.
+
+To run a test without losing your usual data, stop the platform with `docker compose stop` (do not add `-v`). This also frees the host ports for `tests/paris-stack.test.sh`: it starts its own Compose project (`shoploc-paris-stack-test`) with its own containers and volumes, publishes the same host ports as the platform, and deletes only its own project when it ends.
 
 **Reset everything**
 
@@ -216,6 +244,7 @@ npm run build
 | A service stays `unhealthy` or restarts | Configuration or database error | `docker compose logs <service>` and read the last error |
 | Services answer 401 on login or API calls after a change of `JWT_SECRET` | Tokens signed with the old secret are rejected | Log in again |
 | `store-service` answers 401 to internal calls | `INTERNAL_API_KEY` empty, or different between `store-service` and `order-service` | Use the same value for both |
+| Flyway reports `Detected applied migration not resolved locally` | The database already holds the demo data (an earlier start used `docker-compose.demo.yml`), but this start is without `docker-compose.demo.yml` | Restart with the same `-f` files as before, or reset with `down -v` (this deletes all local data) |
 | Login with the association account fails after you changed `ASSOCIATION_ADMIN_*` in `.env` | The account was created at the first start and is not updated | Use the original values, or reset the local data (section 8: it deletes all your local data) |
 | Login with the association account fails with the password of `.env`, although it worked before | The password had to be changed at the first login, so the one of `.env` is no longer valid | Use the new password, or reset the local data (section 8: it deletes all your local data) |
 | Permission errors on article photos in the `store-service` logs | The volume was created with other rights | Reset the local data (section 8: it deletes all your local data), then start again |
