@@ -213,6 +213,42 @@ sequenceDiagram
 
 `store-service` also keeps three older routes under `/api/stores/{storeId}/articles/{articleId}/stock/reservations`, reserved to a token with the role `ORDER_SERVICE`. No token with this role is issued, so they cannot be used; `order-service` calls the internal API above.
 
+### Automated consumed-contract checks (GLOP-194)
+
+The checks cover the four calls made by `StoreServiceClient`, not every endpoint of store-service:
+
+| Call | Fields or results consumed | Authentication |
+|---|---|---|
+| `GET /api/stores/{id}` | `id`, `name`; `404` means an unknown or disabled store | Public, no JWT or internal key sent |
+| `GET /api/products?storeId={id}&page={page}&size=100` | `content[].id`, `name`, `priceCents` (integer cents), `type` (`PRODUCT` / `SERVICE`), `inStock`; another page is read when the current one contains 100 articles | Public, no JWT or internal key sent |
+| `POST /internal/stock-reservations` | Request `{orderId, lines: [{articleId, quantity}]}`; `200` / `201` are success. `409 INSUFFICIENT_STOCK` and `404 ARTICLE_NOT_FOUND` use `articles[].articleId` | `X-Internal-Api-Key`, never the customer's JWT |
+| `POST /internal/stock-reservations/{orderId}/release` | No body; `200` is success and `404 RESERVATION_NOT_FOUND` is ignored | `X-Internal-Api-Key`, never the customer's JWT |
+
+Other reservation/release failures, invalid requests, unreadable error bodies, server errors and network
+failures become `STORE_SERVICE_UNAVAILABLE` in order-service. Catalogue prices that are missing, zero or
+negative are also refused. The connection and read timeout remains 2 seconds; these checks do not add
+network retry or a circuit breaker.
+
+`OrderServiceContractTest` in store-service runs its real MVC controllers, JSON serialization, validation
+and security with mocked storage services (no database). It checks the relevant OpenAPI schemas and writes
+`target/contracts/store-service.json`, containing the OpenAPI document and actual HTTP responses. It also
+checks that a valid user JWT cannot replace the internal key, and that the key does not open merchant routes.
+The existing PostgreSQL integration tests check reservation persistence, replay and all-or-nothing stock updates.
+
+In order-service, `StoreServiceClientTest` checks requests and failures, while `StoreServiceContractTest`
+replays the provider export and compares the consumed schemas with a reviewed, checked-in baseline.
+Removed paths, methods, response codes or consumed fields, changed field types, newly required inputs and
+changed authentication fail the control. Unused response fields and optional query parameters may be added.
+The check is intentionally limited to the consumed contract, not a general comparison of all OpenAPI endpoints.
+
+Both repositories run the tests through Maven in CI. The separate order-service `contracts` job checks out
+store-service `develop`, regenerates its export and passes it to the consumer tests with `-DstoreServiceContract`.
+An unreadable supplied export fails instead of falling back to the baseline.
+The cross-repository comparison runs in the order-service CI only: an incompatible change that passes
+store-service's own provider tests can be merged there and is detected at the next order-service run.
+The baseline must only be regenerated after
+reviewing an intentional contract change with both services.
+
 ## 6. Resilience
 
 | Mechanism | State | Details |
