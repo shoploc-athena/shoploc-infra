@@ -19,7 +19,7 @@
 
 ## About
 
-ShopLoc is a multi-city local commerce platform split into microservices, each living in its own repository. This repository starts the whole platform locally from the images published by each repository's pipeline, and holds the documentation shared by all services: [ARCHITECTURE.md](doc/ARCHITECTURE.md), [ADR.md](doc/ADR.md), [CODE_ARCHITECTURE.md](doc/CODE_ARCHITECTURE.md), [DATA.md](doc/DATA.md), [COMMUNICATION.md](doc/COMMUNICATION.md), [RUN.md](doc/RUN.md) and [DEMO.md](doc/DEMO.md). The reasons behind the choices are in the course architecture file, [Dossier_Architecture_Technique_R2.pdf](doc/Dossier_Architecture_Technique_R2.pdf).
+ShopLoc is a multi-city local commerce platform split into microservices, each living in its own repository. This repository starts the whole platform locally from the images published by each repository's pipeline, and holds the documentation shared by all services: [ARCHITECTURE.md](doc/ARCHITECTURE.md), [ADR.md](doc/ADR.md), [CODE_ARCHITECTURE.md](doc/CODE_ARCHITECTURE.md), [DATA.md](doc/DATA.md), [COMMUNICATION.md](doc/COMMUNICATION.md), [RUN.md](doc/RUN.md) and [DEMO.md](doc/DEMO.md). [COMPLIANCE_MATRIX.md](doc/COMPLIANCE_MATRIX.md) links each grading criterion to these documents, to the code and tests, and to the CI results. The reasons behind the choices are in the course architecture file, [Dossier_Architecture_Technique_R2.pdf](doc/Dossier_Architecture_Technique_R2.pdf).
 
 | Repository | Purpose |
 |---|---|
@@ -38,7 +38,7 @@ shoploc-infra
 ├── docker-compose.demo.yml  # Overlay that loads the demo data (accounts, stores, articles)
 ├── docker-compose.paris.yml  # Optional Paris services (gateway routing is separate)
 ├── docker-compose.paris.demo.yml  # Optional Paris demo data (requires the Paris overlay)
-├── doc/                  # Architecture, decisions (ADR), code, data, communication, run guide, demo data, course file
+├── doc/                  # Architecture, decisions (ADR), code, data, communication, run guide, demo data, course file, grading evidence
 ├── db/init-db.sh         # Creates one database and one user per service instance
 ├── db/ensure-paris-db.sh # Adds Paris databases to an existing PostgreSQL volume
 ├── e2e/                  # End-to-end tests (Playwright)
