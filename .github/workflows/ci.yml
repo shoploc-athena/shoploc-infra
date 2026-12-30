@@ -71,6 +71,9 @@ jobs:
       - name: Start the platform
         run: docker compose up -d --wait --wait-timeout 180
 
+      - name: Check that the gateway ignores a forged X-City
+        run: bash tests/gateway-forged-city.test.sh
+
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
